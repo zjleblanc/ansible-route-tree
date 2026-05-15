@@ -1,0 +1,25 @@
+---
+description: Frontend module boundaries (InnerApp, graph, api) and Red Hat brand / PatternFly UI standards
+globs: frontend/**/*.{ts,tsx,css}
+alwaysApply: false
+---
+
+# Frontend architecture (maintain this shape)
+
+- **`App.tsx`**: Only app shell concerns (e.g. `ReactFlowProvider`, global React Flow CSS). No session state, no `fetch`, no graph building.
+- **`InnerApp.tsx`**: Orchestration only—React state, `useMemo`/`useCallback`, wiring props, calling `src/api/sessionApi.ts`. Keep components dumb; do not grow monolithic UI here—extract new presentational pieces under `src/components/`.
+- **`src/types/`**: Shared API/graph TypeScript types. Add new response shapes here, not inline in components.
+- **`src/api/`**: All HTTP calls and request/response typing entry points. Components and `InnerApp` must not call `fetch` for session APIs directly—add a function in `sessionApi.ts` (or a new module) and use that.
+- **`src/graph/`**: Graph-only logic—`layoutNodes.ts` (positions), `nodeChrome.ts` (per-kind colors), `constants.ts` (layout + shared accent), `flowElements.ts` (graph → React Flow nodes/edges), `flowNodes.tsx` (custom nodes). Do not embed repo/session state in this folder.
+- **`src/components/`**: PatternFly + layout for a single screen region. Prefer props + callbacks over internal fetching.
+
+**When adding a feature**, extend in order: types → API wrapper → graph helpers (if graph-related) → component → wire in `InnerApp`.
+
+# Red Hat brand and PatternFly (required)
+
+- **Authoritative color reference**: [Red Hat brand color standards](https://www.redhat.com/en/about/brand/standards/color). Do not introduce ad-hoc marketing colors for graph chrome; extend `nodeChromeForKind` in `src/graph/nodeChrome.ts` with outline/minimap pairs that map to that palette (document the token names in a short comment when adding a kind).
+- **Primary / brand teal**: App-wide primary and graph edge accent must stay aligned—use `PRIMARY_ACCENT` from `src/graph/constants.ts` for React Flow edges and defaults; keep PatternFly brand CSS variables in `src/index.css` consistent with those teal values (`#37a3a3`, `#2d8f8f`, `#147878`, etc.).
+- **UI library**: Use PatternFly React components for forms, chrome, alerts, drawers, and page structure. Prefer PatternFly tokens and existing `index.css` overrides over one-off hex in JSX for global UI.
+- **Custom graph nodes** (`flowNodes.tsx`): May use inline layout styles for structure; borders/outlines should come from `data` supplied by `flowElements.ts` / `nodeChromeForKind`, not hard-coded competing palettes per node.
+
+If a change spans API + UI, touch the smallest set of files above rather than collapsing logic back into a single file.
