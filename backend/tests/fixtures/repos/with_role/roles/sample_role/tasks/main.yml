@@ -1,0 +1,4 @@
+---
+- name: Sample role tasks
+  ansible.builtin.debug:
+    msg: in role

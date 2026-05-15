@@ -1,0 +1,57 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "dev: ensure dependencies",
+      "type": "shell",
+      "command": "test -x .venv/bin/python || (python3 -m venv .venv && .venv/bin/pip install -e \".[dev]\"); test -d ../frontend/node_modules || npm install --prefix ../frontend",
+      "options": {
+        "cwd": "${workspaceFolder}/backend"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "backend: create venv",
+      "type": "shell",
+      "command": "python3 -m venv .venv && .venv/bin/pip install -e \".[dev]\"",
+      "options": {
+        "cwd": "${workspaceFolder}/backend"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "backend: install",
+      "type": "shell",
+      "command": ".venv/bin/pip install -e \".[dev]\"",
+      "options": {
+        "cwd": "${workspaceFolder}/backend"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "frontend: install",
+      "type": "shell",
+      "command": "npm install",
+      "options": {
+        "cwd": "${workspaceFolder}/frontend"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "backend: pytest",
+      "type": "shell",
+      "command": ".venv/bin/pytest",
+      "options": {
+        "cwd": "${workspaceFolder}/backend",
+        "env": {
+          "ART_WORKSPACE_ROOT": "${workspaceFolder}/backend/.art-workspaces"
+        }
+      },
+      "group": {
+        "kind": "test",
+        "isDefault": true
+      },
+      "problemMatcher": []
+    }
+  ]
+}

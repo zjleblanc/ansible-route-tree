@@ -1,0 +1,13 @@
+.ansible
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.art-workspaces/
+*.egg-info/
+dist/
+build/
+.DS_Store
+node_modules/
+frontend/dist/
+.tmp_g/

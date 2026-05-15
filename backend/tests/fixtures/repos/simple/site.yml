@@ -1,0 +1,11 @@
+---
+- hosts: localhost
+  gather_facts: false
+  tasks:
+    - name: Always runs
+      ansible.builtin.debug:
+        msg: hello
+    - name: Conditional
+      ansible.builtin.debug:
+        msg: branched
+      when: use_branch | default(false) | bool

@@ -1,0 +1,91 @@
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import jsonschema
+import pytest
+
+from ansible_route_tree.discovery.playbooks import discover_playbooks
+from ansible_route_tree.ansible.graph_builder import build_route_graph
+from ansible_route_tree.simulate import simulate_graph
+from ansible_route_tree.schemas import RouteGraph, SimulateRequest, NodeKind
+
+FIXTURES = Path(__file__).parent / "fixtures"
+REPOS = FIXTURES / "repos"
+
+
+def _schema():
+    return json.loads((FIXTURES / "graph_schema.json").read_text())
+
+
+def _validate(graph: RouteGraph) -> None:
+    jsonschema.validate(json.loads(graph.model_dump_json()), _schema())
+
+
+def test_discover_simple():
+    root = REPOS / "simple"
+    pbs = discover_playbooks(root)
+    paths = [p for p, _ in pbs]
+    assert "site.yml" in paths
+
+
+def test_discover_multi():
+    root = REPOS / "multi"
+    pbs = discover_playbooks(root)
+    assert len(pbs) >= 2
+
+
+def test_discover_excludes_collections_requirements():
+    root = REPOS / "with_requirements"
+    pbs = discover_playbooks(root)
+    paths = [p for p, _ in pbs]
+    assert "site.yml" in paths
+    assert not any("collections/requirements" in p for p in paths)
+
+
+def test_discover_excludes_role_internals():
+    root = REPOS / "with_role"
+    pbs = discover_playbooks(root)
+    paths = [p for p, _ in pbs]
+    assert "site.yml" in paths
+    assert not any("roles/" in p and "/tasks/" in p for p in paths)
+
+
+def test_graph_simple_fork():
+    root = REPOS / "simple"
+    g, w = build_route_graph(root, "site.yml")
+    kinds = [n.kind for n in g.nodes]
+    assert NodeKind.Playbook in kinds
+    assert NodeKind.Fork in kinds
+    assert not w or isinstance(w, list)
+    _validate(g)
+
+
+def test_graph_with_role():
+    root = REPOS / "with_role"
+    g, _ = build_route_graph(root, "site.yml")
+    kinds = [n.kind for n in g.nodes]
+    assert NodeKind.Role in kinds
+    _validate(g)
+
+
+def test_simulate_fork_boolean():
+    root = REPOS / "simple"
+    g, _ = build_route_graph(root, "site.yml")
+    req = SimulateRequest(playbook="site.yml", env={}, extra_vars={"use_branch": True})
+    forks = simulate_graph(g, req)
+    cond = [f for f in forks if f.when_expression and "use_branch" in f.when_expression]
+    assert cond
+    assert cond[0].result is True
+
+
+def test_build_full_route_graph_skips_galaxy(monkeypatch, tmp_path):
+    monkeypatch.setattr(
+        "ansible_route_tree.services.galaxy_resolve.fetch_missing_collections",
+        lambda *a, **k: {},
+    )
+    from ansible_route_tree.services.analysis import build_full_route_graph
+
+    g = build_full_route_graph(REPOS / "simple", "site.yml", tmp_path)
+    _validate(g)
