@@ -29,7 +29,8 @@ export type RepoFormCardProps = {
   playbook: string;
   setPlaybook: (v: string) => void;
   loading: boolean;
-  loadingPhase: LoadingPhase;
+  /** Shown under the toolbar while analyze, graph load, or simulate is in progress */
+  formLoadingMessage: string | null;
   sessionId: string | null;
   onAnalyze: () => void;
   onLoadGraph: () => void;
@@ -48,7 +49,7 @@ export function RepoFormCard({
   playbook,
   setPlaybook,
   loading,
-  loadingPhase,
+  formLoadingMessage,
   sessionId,
   onAnalyze,
   onLoadGraph,
@@ -111,12 +112,10 @@ export function RepoFormCard({
               </ToolbarItem>
             </ToolbarContent>
           </Toolbar>
-          {(loadingPhase === "analyze" || loadingPhase === "simulate") && (
+          {formLoadingMessage && (
             <div className="art-form-loading" role="status" aria-live="polite">
-              <Spinner size="md" aria-label="Loading" />
-              <span>
-                {loadingPhase === "analyze" ? "Analyzing repository…" : "Evaluating fork expressions…"}
-              </span>
+              <Spinner size="md" aria-label={formLoadingMessage} />
+              <span>{formLoadingMessage}</span>
             </div>
           )}
           {playbooks.length > 0 && (

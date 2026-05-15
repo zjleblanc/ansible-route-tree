@@ -17,10 +17,19 @@ export type RouteGraphPanelProps = {
   nodes: Node[];
   edges: Edge[];
   loadingPhase: LoadingPhase;
+  /** Shown on the graph overlay while `loadingPhase === "graph"` */
+  graphLoadingMessage: string | null;
   onNodeClick: (graphNode: GraphNode) => void;
 };
 
-export function RouteGraphPanel({ graph, nodes, edges, loadingPhase, onNodeClick }: RouteGraphPanelProps) {
+export function RouteGraphPanel({
+  graph,
+  nodes,
+  edges,
+  loadingPhase,
+  graphLoadingMessage,
+  onNodeClick,
+}: RouteGraphPanelProps) {
   return (
     <div className="art-graph-host" style={{ border: "1px solid #d2d2d2", borderRadius: 4 }}>
       {graph ? (
@@ -60,10 +69,10 @@ export function RouteGraphPanel({ graph, nodes, edges, loadingPhase, onNodeClick
           <p style={{ marginTop: 8 }}>Run analyze, then load route graph.</p>
         </div>
       )}
-      {loadingPhase === "graph" && (
+      {loadingPhase === "graph" && graphLoadingMessage && (
         <div className="art-graph-loading-overlay" role="status" aria-live="polite">
-          <Spinner size="lg" aria-label="Loading route graph" />
-          <span>Loading route graph…</span>
+          <Spinner size="lg" aria-label={graphLoadingMessage} />
+          <span>{graphLoadingMessage}</span>
         </div>
       )}
     </div>
