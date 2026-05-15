@@ -114,3 +114,17 @@ body {
 .art-graph-host .react-flow__node {
   font-size: 12px;
 }
+
+/* Center side handles on the full node box (not the content shrink-wrap). */
+.art-graph-host .react-flow__handle-left,
+.art-graph-host .react-flow__handle-right {
+  top: 50% !important;
+}
+
+.art-graph-host .react-flow__handle-left {
+  transform: translate(-50%, -50%);
+}
+
+.art-graph-host .react-flow__handle-right {
+  transform: translate(50%, -50%);
+}

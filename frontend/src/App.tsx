@@ -83,62 +83,271 @@ type ForkEval = {
   reason: string | null;
 };
 
-const COL_GAP = 260;
-const ROW_GAP = 90;
+/** Horizontal step between execution layers (playbook order, left → right). */
+const LAYER_GAP_X = 320;
+/** Vertical space between play lanes (preamble + one band per `Play` in YAML order). */
+const PLAY_ROW_GAP = 300;
+/** Vertical offset when multiple nodes share the same layer within one play lane. */
+const WITHIN_PLAY_STACK_Y = 80;
+/** Default node bounds for React Flow / MiniMap before DOM measure. */
+const NODE_DIM = { fork: { width: 260, height: 168 }, art: { width: 200, height: 72 } } as const;
 
+/**
+ * Node chrome from Red Hat brand palette (core, secondary, information).
+ * @see https://www.redhat.com/en/about/brand/standards/color
+ */
+function nodeChromeForKind(kind: string): { outline: string; minimap: string } {
+  const t: Record<string, { outline: string; minimap: string }> = {
+    Playbook: { outline: "#ee0000", minimap: "#fbc5c5" }, // red-50 / red-20
+    Play: { outline: "#5e40be", minimap: "#d0c5f4" }, // purple-50 / purple-20
+    Task: { outline: "#0066cc", minimap: "#e0f0ff" }, // interaction-blue-50 / -10
+    Fork: { outline: "#b98412", minimap: "#fff4cc" }, // yellow-50 / yellow-10 (branch / warning)
+    Block: { outline: "#37a3a3", minimap: "#daf2f2" }, // teal-50 / teal-10
+    Rescue: { outline: "#f0561d", minimap: "#ffe3d9" }, // danger-orange-50 / -10
+    Always: { outline: "#f5921b", minimap: "#ffe8cc" }, // orange-40 / orange-10
+    Role: { outline: "#63993d", minimap: "#e9f7df" }, // success-green-50 / -10
+    Include: { outline: "#4394e5", minimap: "#b9dafc" }, // interaction-blue-40 / -20
+    ImportPlaybook: { outline: "#876fd4", minimap: "#ece6ff" }, // purple-40 / purple-10
+    TasksFile: { outline: "#147878", minimap: "#b9e5e5" }, // teal-60 / teal-20
+    Unknown: { outline: "#707070", minimap: "#e0e0e0" }, // gray-50 / gray-20
+  };
+  return t[kind] ?? t.Unknown!;
+}
+
+/**
+ * Longest-path horizontal layers from the Playbook root, plus one vertical lane per play:
+ * band 0 = preamble (playbook / imports before the first hosts play); band n matches the
+ * n-th `Play` in YAML order. Handles are left/right so straight edges read as a timeline.
+ */
 function layoutNodes(g: RouteGraph): Map<string, { x: number; y: number }> {
   const pos = new Map<string, { x: number; y: number }>();
-  g.nodes.forEach((n, i) => {
-    const col = i % 5;
-    const row = Math.floor(i / 5);
-    pos.set(n.id, { x: col * COL_GAP, y: row * ROW_GAP });
+  if (g.nodes.length === 0) return pos;
+
+  const ids = new Set(g.nodes.map((n) => n.id));
+  const outgoing = new Map<string, GraphEdge[]>();
+  const incoming = new Map<string, GraphEdge[]>();
+  for (const n of g.nodes) {
+    outgoing.set(n.id, []);
+    incoming.set(n.id, []);
+  }
+  for (const e of g.edges) {
+    if (!ids.has(e.source) || !ids.has(e.target)) continue;
+    outgoing.get(e.source)!.push(e);
+    incoming.get(e.target)!.push(e);
+  }
+
+  const root =
+    g.nodes.find((n) => n.kind === "Playbook")?.id ??
+    g.nodes.find((n) => (incoming.get(n.id) ?? []).length === 0)?.id ??
+    g.nodes[0]!.id;
+
+  const reachable = new Set<string>();
+  const stack = [root];
+  while (stack.length) {
+    const id = stack.pop()!;
+    if (reachable.has(id)) continue;
+    reachable.add(id);
+    for (const e of outgoing.get(id) ?? []) stack.push(e.target);
+  }
+
+  const layer = new Map<string, number>();
+  for (const id of reachable) layer.set(id, 0);
+  layer.set(root, 0);
+
+  const indeg = new Map<string, number>();
+  for (const id of reachable) {
+    let c = 0;
+    for (const e of incoming.get(id) ?? []) if (reachable.has(e.source)) c += 1;
+    indeg.set(id, c);
+  }
+
+  const queue: string[] = [];
+  for (const id of reachable) if ((indeg.get(id) ?? 0) === 0) queue.push(id);
+  const topo: string[] = [];
+  while (queue.length) {
+    const v = queue.shift()!;
+    topo.push(v);
+    for (const e of outgoing.get(v) ?? []) {
+      if (!reachable.has(e.target)) continue;
+      const next = (indeg.get(e.target) ?? 0) - 1;
+      indeg.set(e.target, next);
+      if (next === 0) queue.push(e.target);
+    }
+  }
+
+  for (const v of topo) {
+    let L = 0;
+    for (const e of incoming.get(v) ?? []) {
+      if (!reachable.has(e.source)) continue;
+      L = Math.max(L, (layer.get(e.source) ?? 0) + 1);
+    }
+    layer.set(v, L);
+  }
+
+  let maxL = 0;
+  for (const v of topo) maxL = Math.max(maxL, layer.get(v) ?? 0);
+
+  const seenTopo = new Set(topo);
+  let extra = 0;
+  for (const id of reachable) {
+    if (!seenTopo.has(id)) {
+      extra += 1;
+      layer.set(id, maxL + extra);
+    }
+  }
+  for (const id of reachable) maxL = Math.max(maxL, layer.get(id) ?? 0);
+
+  const nodeById = new Map(g.nodes.map((n) => [n.id, n]));
+  const orderedPlayIds = g.nodes.filter((n) => n.kind === "Play").map((n) => n.id);
+  const playOrdinal = new Map(orderedPlayIds.map((id, i) => [id, i]));
+
+  const playBand = new Map<string, number>();
+  for (const id of reachable) playBand.set(id, 0);
+
+  for (const v of topo) {
+    const n = nodeById.get(v);
+    if (n?.kind === "Play") {
+      playBand.set(v, playOrdinal.get(v) ?? 0);
+    } else {
+      let b = 0;
+      for (const e of incoming.get(v) ?? []) {
+        if (!reachable.has(e.source)) continue;
+        b = Math.max(b, playBand.get(e.source) ?? 0);
+      }
+      playBand.set(v, b);
+    }
+  }
+
+  for (const id of reachable) {
+    if (seenTopo.has(id)) continue;
+    let b = 0;
+    for (const e of incoming.get(id) ?? []) {
+      if (!reachable.has(e.source)) continue;
+      b = Math.max(b, playBand.get(e.source) ?? 0);
+    }
+    playBand.set(id, b);
+  }
+
+  const orderIndex = new Map<string, number>();
+  g.nodes.forEach((n, i) => orderIndex.set(n.id, i));
+
+  const byBandLayer = new Map<string, string[]>();
+  for (const id of reachable) {
+    const B = playBand.get(id) ?? 0;
+    const L = layer.get(id) ?? 0;
+    const key = `${B},${L}`;
+    const arr = byBandLayer.get(key) ?? [];
+    arr.push(id);
+    byBandLayer.set(key, arr);
+  }
+  for (const [, arr] of byBandLayer) {
+    arr.sort((a, b) => (orderIndex.get(a) ?? 0) - (orderIndex.get(b) ?? 0));
+  }
+
+  for (const [key, arr] of byBandLayer) {
+    const [bStr, lStr] = key.split(",");
+    const B = Number(bStr);
+    const L = Number(lStr);
+    arr.forEach((id, slot) => {
+      pos.set(id, {
+        x: L * LAYER_GAP_X,
+        y: B * PLAY_ROW_GAP + slot * WITHIN_PLAY_STACK_Y,
+      });
+    });
+  }
+
+  const orphans = g.nodes.filter((n) => !reachable.has(n.id));
+  orphans.forEach((n, i) => {
+    pos.set(n.id, { x: (maxL + 1) * LAYER_GAP_X + i * 40, y: i * WITHIN_PLAY_STACK_Y });
   });
+
   return pos;
 }
+
+const handleCenter = { top: "50%" } as const;
 
 function ForkNode({ data }: NodeProps) {
   const active = (data.activeBranch as string) || "on_true";
   const onPick = data.onPick as (k: string) => void;
+  const outline = String(data.outlineColor ?? "#b98412");
   return (
-    <div className="pf-v5-c-card" style={{ minWidth: 220, padding: 8 }}>
-      <Handle type="target" position={Position.Top} />
-      <p style={{ marginBottom: 8, fontSize: 12, color: "#4f5255" }}>{String(data.whenExpr || "")}</p>
-      <div style={{ display: "flex", gap: 8 }}>
+    <div
+      style={{
+        position: "relative",
+        width: "100%",
+        height: "100%",
+        minWidth: 220,
+        padding: 10,
+        borderRadius: 4,
+        border: `2px solid ${outline}`,
+        background: "#fff",
+        boxSizing: "border-box",
+      }}
+    >
+      <Handle type="target" position={Position.Left} style={handleCenter} />
+      <div
+        style={{
+          marginBottom: 10,
+          padding: "8px 10px",
+          borderRadius: 4,
+          border: "1px solid #4d4d4d",
+          background: "#f2f2f2",
+          fontSize: 12,
+          color: "#1f1f1f",
+          lineHeight: 1.35,
+          wordBreak: "break-word",
+        }}
+      >
+        <span style={{ display: "block", fontSize: 10, fontWeight: 600, color: "#4d4d4d", marginBottom: 4 }}>
+          when
+        </span>
+        {String(data.whenExpr || "—")}
+      </div>
+      <div style={{ display: "flex", gap: 8, justifyContent: "stretch" }}>
         <Button
           size="sm"
           variant={active === "on_true" ? "primary" : "secondary"}
           onClick={() => onPick("on_true")}
+          style={{ flex: 1 }}
         >
-          Run
+          True
         </Button>
         <Button
           size="sm"
           variant={active === "on_false" ? "primary" : "secondary"}
           onClick={() => onPick("on_false")}
+          style={{ flex: 1 }}
         >
-          Skip
+          False
         </Button>
       </div>
-      <Handle type="source" position={Position.Bottom} id="on_true" style={{ left: "30%" }} />
-      <Handle type="source" position={Position.Bottom} id="on_false" style={{ left: "70%" }} />
+      <Handle type="source" position={Position.Right} id="on_true" style={handleCenter} />
+      <Handle type="source" position={Position.Right} id="on_false" style={handleCenter} />
     </div>
   );
 }
 
 function ArtDefault({ data }: NodeProps) {
+  const outline = String(data.outlineColor ?? "#707070");
   return (
     <div
       style={{
+        position: "relative",
+        width: "100%",
+        height: "100%",
+        display: "flex",
+        alignItems: "center",
         padding: 10,
         borderRadius: 4,
-        border: "1px solid #c6c6c6",
+        border: `2px solid ${outline}`,
         minWidth: 140,
         background: "#fff",
+        boxSizing: "border-box",
       }}
     >
-      <Handle type="target" position={Position.Top} />
-      <small>{String(data.label)}</small>
-      <Handle type="source" position={Position.Bottom} />
+      <Handle type="target" position={Position.Left} style={handleCenter} />
+      <small style={{ flex: 1, lineHeight: 1.3 }}>{String(data.label)}</small>
+      <Handle type="source" position={Position.Right} style={handleCenter} />
     </div>
   );
 }
@@ -152,6 +361,7 @@ function buildFlowElements(
 ): { nodes: Node[]; edges: Edge[] } {
   const pos = layoutNodes(g);
   const nodes: Node[] = g.nodes.map((n) => {
+    const chrome = nodeChromeForKind(n.kind);
     const base = {
       id: n.id,
       position: pos.get(n.id) || { x: 0, y: 0 },
@@ -159,17 +369,28 @@ function buildFlowElements(
         label: `${n.kind}: ${n.label}`,
         kind: n.kind,
         raw: n.data,
+        outlineColor: chrome.outline,
+        minimapFill: chrome.minimap,
         whenExpr: n.kind === "Fork" ? n.data.when : undefined,
         activeBranch: branchChoices[n.id] || "on_true",
         onPick: (k: string) => setBranchChoice(n.id, k as "on_true" | "on_false"),
       },
     };
     if (n.kind === "Fork") {
-      return { ...base, type: "fork" };
+      return {
+        ...base,
+        type: "fork",
+        ...NODE_DIM.fork,
+        sourcePosition: Position.Right,
+        targetPosition: Position.Left,
+      };
     }
     return {
       ...base,
       type: "art",
+      ...NODE_DIM.art,
+      sourcePosition: Position.Right,
+      targetPosition: Position.Left,
     };
   });
 
@@ -180,12 +401,13 @@ function buildFlowElements(
     const inactive = isForkOut && chosen && e.kind !== chosen;
     return {
       id: e.id,
+      type: "straight",
       source: e.source,
       target: e.target,
       label: e.label || e.kind,
       animated: !inactive,
       style: {
-        stroke: inactive ? "#d2d2d2" : "#0066cc",
+        stroke: inactive ? "#c7c7c7" : "#0066cc",
         strokeWidth: inactive ? 1 : 2,
         opacity: inactive ? 0.35 : 1,
       },
@@ -413,6 +635,10 @@ function InnerApp() {
                 edges={edges}
                 nodeTypes={nodeTypes}
                 fitView
+                fitViewOptions={{ padding: 0.12, minZoom: 0.04, maxZoom: 1.25 }}
+                minZoom={0.02}
+                maxZoom={1.5}
+                defaultEdgeOptions={{ type: "straight" }}
                 onNodeClick={(_, n) => {
                   const gn = graph.nodes.find((x) => x.id === n.id);
                   if (gn) {
@@ -421,7 +647,19 @@ function InnerApp() {
                   }
                 }}
               >
-                <MiniMap />
+                <MiniMap
+                  pannable
+                  zoomable
+                  style={{ backgroundColor: "#dedede" }}
+                  nodeColor={(node) =>
+                    String((node.data as { minimapFill?: string } | undefined)?.minimapFill ?? "#e0e0e0")
+                  }
+                  nodeStrokeColor={(node) =>
+                    String((node.data as { outlineColor?: string } | undefined)?.outlineColor ?? "#707070")
+                  }
+                  nodeStrokeWidth={2}
+                  maskColor="rgba(120, 120, 120, 0.28)"
+                />
                 <Controls />
                 <Background />
               </ReactFlow>
