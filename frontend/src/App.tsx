@@ -20,6 +20,7 @@ import {
   FormSelectOption,
   Page,
   PageSection,
+  Spinner,
   TextArea,
   TextInput,
   Title,
@@ -91,6 +92,9 @@ const PLAY_ROW_GAP = 300;
 const WITHIN_PLAY_STACK_Y = 80;
 /** Default node bounds for React Flow / MiniMap before DOM measure. */
 const NODE_DIM = { fork: { width: 260, height: 168 }, art: { width: 200, height: 72 } } as const;
+
+/** Active edge / primary accent for React Flow (matches app primary teal). */
+const PRIMARY_ACCENT = "#37a3a3";
 
 /**
  * Node chrome from Red Hat brand palette (core, secondary, information).
@@ -272,6 +276,7 @@ function ForkNode({ data }: NodeProps) {
   const outline = String(data.outlineColor ?? "#b98412");
   return (
     <div
+      className="art-fork-node"
       style={{
         position: "relative",
         width: "100%",
@@ -407,7 +412,7 @@ function buildFlowElements(
       label: e.label || e.kind,
       animated: !inactive,
       style: {
-        stroke: inactive ? "#c7c7c7" : "#0066cc",
+        stroke: inactive ? "#c7c7c7" : PRIMARY_ACCENT,
         strokeWidth: inactive ? 1 : 2,
         opacity: inactive ? 0.35 : 1,
       },
@@ -428,7 +433,8 @@ function InnerApp() {
   const [playbook, setPlaybook] = useState("");
   const [graph, setGraph] = useState<RouteGraph | null>(null);
   const [alerts, setAlerts] = useState<{ title: string; variant: AlertVariant }[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [loadingPhase, setLoadingPhase] = useState<null | "analyze" | "graph" | "simulate">(null);
+  const loading = loadingPhase !== null;
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [selected, setSelected] = useState<GraphNode | null>(null);
   const [branchChoices, setBranchChoices] = useState<Record<string, "on_true" | "on_false">>({});
@@ -450,7 +456,7 @@ function InnerApp() {
   }, [graph, branchChoices, setBranchChoice]);
 
   const analyze = async () => {
-    setLoading(true);
+    setLoadingPhase("analyze");
     setForkHints(null);
     try {
       const r = await fetch("/sessions/analyze", {
@@ -476,13 +482,13 @@ function InnerApp() {
     } catch (e) {
       pushAlert(String(e));
     } finally {
-      setLoading(false);
+      setLoadingPhase(null);
     }
   };
 
   const loadGraph = async () => {
     if (!sessionId || !playbook) return;
-    setLoading(true);
+    setLoadingPhase("graph");
     setForkHints(null);
     try {
       const r = await fetch(`/sessions/${sessionId}/graph?playbook=${encodeURIComponent(playbook)}`);
@@ -493,13 +499,13 @@ function InnerApp() {
     } catch (e) {
       pushAlert(String(e));
     } finally {
-      setLoading(false);
+      setLoadingPhase(null);
     }
   };
 
   const runSimulate = async () => {
     if (!sessionId || !playbook) return;
-    setLoading(true);
+    setLoadingPhase("simulate");
     try {
       let env: Record<string, string> = {};
       let extra: Record<string, unknown> = {};
@@ -520,7 +526,7 @@ function InnerApp() {
     } catch (e) {
       pushAlert(String(e));
     } finally {
-      setLoading(false);
+      setLoadingPhase(null);
     }
   };
 
@@ -616,6 +622,16 @@ function InnerApp() {
                   </ToolbarItem>
                 </ToolbarContent>
               </Toolbar>
+              {(loadingPhase === "analyze" || loadingPhase === "simulate") && (
+                <div className="art-form-loading" role="status" aria-live="polite">
+                  <Spinner size="md" aria-label="Loading" />
+                  <span>
+                    {loadingPhase === "analyze"
+                      ? "Analyzing repository…"
+                      : "Evaluating fork expressions…"}
+                  </span>
+                </div>
+              )}
               {playbooks.length > 0 && (
                 <p style={{ marginTop: 8, fontSize: 12 }}>
                   {playbooks.length} playbook{playbooks.length === 1 ? "" : "s"} discovered — choose one above.
@@ -638,7 +654,7 @@ function InnerApp() {
                 fitViewOptions={{ padding: 0.12, minZoom: 0.04, maxZoom: 1.25 }}
                 minZoom={0.02}
                 maxZoom={1.5}
-                defaultEdgeOptions={{ type: "straight" }}
+                defaultEdgeOptions={{ type: "straight", style: { stroke: PRIMARY_ACCENT, strokeWidth: 2 } }}
                 onNodeClick={(_, n) => {
                   const gn = graph.nodes.find((x) => x.id === n.id);
                   if (gn) {
@@ -667,6 +683,12 @@ function InnerApp() {
               <div style={{ padding: 24 }}>
                 <Title headingLevel="h4">Choose a playbook to see its route tree</Title>
                 <p style={{ marginTop: 8 }}>Run analyze, then load route graph.</p>
+              </div>
+            )}
+            {loadingPhase === "graph" && (
+              <div className="art-graph-loading-overlay" role="status" aria-live="polite">
+                <Spinner size="lg" aria-label="Loading route graph" />
+                <span>Loading route graph…</span>
               </div>
             )}
           </div>
