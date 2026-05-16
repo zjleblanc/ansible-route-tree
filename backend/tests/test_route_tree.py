@@ -117,6 +117,27 @@ def test_graph_nested_import_and_include_chain():
     _validate(g)
 
 
+def test_graph_import_role_expands():
+    root = REPOS / "with_includes"
+    g, _ = build_route_graph(root, "playbooks/role_include.yml")
+    task_labels = [n.label for n in g.nodes if n.kind == NodeKind.Task]
+    assert "Demo role main task" in task_labels
+    assert "Demo role extra task" in task_labels
+    roles = [n for n in g.nodes if n.kind == NodeKind.Role]
+    assert any("import_role" in n.label for n in roles)
+    assert any("include_role" in n.label for n in roles)
+    assert any(n.data.get("tasks_file") == "roles/demo_role/tasks/main.yml" for n in roles)
+    assert any(n.data.get("tasks_file") == "roles/demo_role/tasks/extra.yml" for n in roles)
+    role_ids = {n.id for n in roles}
+    assert any(
+        e.kind == EdgeKind.next
+        and e.source in role_ids
+        and any(t.kind == NodeKind.Task for t in g.nodes if t.id == e.target)
+        for e in g.edges
+    )
+    _validate(g)
+
+
 def test_graph_merge_nodes_marked_synthetic():
     root = REPOS / "with_includes"
     g, _ = build_route_graph(root, "playbooks/aws/add_disk_space.yml")

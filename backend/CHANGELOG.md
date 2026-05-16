@@ -96,3 +96,26 @@ Sessions store the cloned repo path and playbook list in memory (`jobs/store.py`
 | `ansible_route_tree/ansible/graph_builder.py` | `_task_file_directive`, `_expand_task_file`, path resolution |
 | `tests/fixtures/repos/with_includes/` | Playbook and tasks include fixtures |
 | `tests/test_route_tree.py` | Include expansion and merge assertions |
+
+---
+
+## 2026-05-16 — import_role and include_role expansion
+
+**See also**: [Frontend changelog — same feature](../frontend/CHANGELOG.md#2026-05-16--import_role-and-include_role-expansion)
+
+**Changes**
+
+- **`import_role` / `include_role`** — Static role includes (short or FQCN keys) expand into a `Role` node and nested tasks chained with `next` edges. `data.tasks_file` records the resolved tasks file (same pattern as task-file includes).
+- **`tasks_from`** — Optional `tasks_from` on role includes, play `roles:` entries, and inline `role:` tasks resolves under `roles/{name}/tasks/` (or collection role paths).
+- **Collection roles** — Role names in `namespace.collection.role` form resolve under `collections/ansible_collections/{ns}/{coll}/roles/{role}/tasks/`.
+- **`when` on role includes** — Conditional `import_role` / `include_role` tasks use the same fork/merge structure as task includes.
+- **Tests** — `playbooks/role_include.yml`, `roles/demo_role/`, and `test_graph_import_role_expands`.
+
+**Related files**
+
+| File | Role |
+|------|------|
+| `ansible_route_tree/ansible/graph_builder.py` | `_role_directive`, `_expand_role`, `_resolve_role_tasks_file` |
+| `tests/fixtures/repos/with_includes/playbooks/role_include.yml` | import_role + include_role fixture |
+| `tests/fixtures/repos/with_includes/roles/demo_role/` | Role tasks for expansion tests |
+| `tests/test_route_tree.py` | `test_graph_import_role_expands` |

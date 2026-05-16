@@ -1,0 +1,13 @@
+---
+- name: Role include playbook
+  hosts: localhost
+  gather_facts: false
+  tasks:
+    - name: Import demo role
+      ansible.builtin.import_role:
+        name: demo_role
+
+    - name: Include demo role extra tasks
+      ansible.builtin.include_role:
+        name: demo_role
+        tasks_from: extra

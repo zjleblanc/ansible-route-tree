@@ -37,6 +37,16 @@ def _literal_import_path(val: Any) -> str | None:
 
 
 _TASK_FILE_DIRECTIVES = frozenset({"include_tasks", "import_tasks"})
+_ROLE_DIRECTIVES = frozenset({"import_role", "include_role"})
+
+
+def _when_str(item: dict[str, Any]) -> str | None:
+    when_raw = item.get("when")
+    if when_raw is None:
+        return None
+    if isinstance(when_raw, bool):
+        return "true" if when_raw else "false"
+    return str(when_raw)
 
 
 def _task_file_directive(item: dict[str, Any]) -> tuple[str, Any] | None:
@@ -50,6 +60,47 @@ def _task_file_directive(item: dict[str, Any]) -> tuple[str, Any] | None:
         if bare in _TASK_FILE_DIRECTIVES:
             return bare, val
     return None
+
+
+def _normalize_role_args(val: Any) -> dict[str, Any]:
+    if isinstance(val, str):
+        return {"name": val}
+    if isinstance(val, dict):
+        return val
+    return {}
+
+
+def _role_directive(item: dict[str, Any]) -> tuple[str, dict[str, Any]] | None:
+    for key in _ROLE_DIRECTIVES:
+        if key in item:
+            return key, _normalize_role_args(item[key])
+    for key, val in item.items():
+        if key == "name":
+            continue
+        bare = key.rsplit(".", 1)[-1]
+        if bare in _ROLE_DIRECTIVES:
+            return bare, _normalize_role_args(val)
+    return None
+
+
+def _role_task_filenames(tasks_from: str | None) -> list[str]:
+    if not tasks_from:
+        return ["main.yml"]
+    if tasks_from.endswith((".yml", ".yaml")):
+        return [tasks_from]
+    return [tasks_from, f"{tasks_from}.yml", f"{tasks_from}.yaml"]
+
+
+def _role_tasks_path_candidates(role_name: str, tasks_from: str | None) -> list[str]:
+    paths: list[str] = []
+    parts = role_name.split(".")
+    if len(parts) == 3:
+        ns, coll, rname = parts[0], parts[1], parts[2]
+        for fname in _role_task_filenames(tasks_from):
+            paths.append(f"collections/ansible_collections/{ns}/{coll}/roles/{rname}/tasks/{fname}")
+    for fname in _role_task_filenames(tasks_from):
+        paths.append(f"roles/{role_name}/tasks/{fname}")
+    return paths
 
 
 def _play_metadata(play: dict[str, Any]) -> dict[str, Any]:
@@ -112,6 +163,13 @@ class _GraphBuilder:
             if found:
                 return found
         return self._resolve_repo_path(rel)
+
+    def _resolve_role_tasks_file(self, role_name: str, tasks_from: str | None) -> Path | None:
+        for rel in _role_tasks_path_candidates(role_name, tasks_from):
+            found = self._resolve_repo_path(rel)
+            if found:
+                return found
+        return None
 
     def _rel_from_any_root(self, p: Path) -> str:
         for root in [self.repo_root, *self.extra_roots]:
@@ -210,40 +268,16 @@ class _GraphBuilder:
         cur = prev_id
         for spec in roles:
             if isinstance(spec, str):
-                name = spec
-                role_path = f"roles/{name}/tasks/main.yml"
+                role_args: dict[str, Any] = {"name": spec}
             elif isinstance(spec, dict) and "role" in spec:
-                name = str(spec["role"])
-                role_path = f"roles/{name}/tasks/main.yml"
+                role_args = {"name": str(spec["role"])}
+                tf = spec.get("tasks_from")
+                if isinstance(tf, str) and _literal_import_path(tf):
+                    role_args["tasks_from"] = _literal_import_path(tf)
             else:
                 self.on_warning(f"Unsupported role spec: {spec!r}")
                 continue
-            rn = GraphNode(
-                id=self._nid("role"),
-                kind=NodeKind.Role,
-                label=f"role: {name}",
-                data={"role": name, "file": source_file},
-            )
-            self.nodes.append(rn)
-            self.edges.append(GraphEdge(id=self._eid(), source=cur, target=rn.id, kind=EdgeKind.next))
-            p = self._resolve_repo_path(role_path)
-            if p and p.is_file():
-                tf = GraphNode(
-                    id=self._nid("tasksfile"),
-                    kind=NodeKind.TasksFile,
-                    label=role_path,
-                    data={"path": role_path},
-                )
-                self.nodes.append(tf)
-                self.edges.append(
-                    GraphEdge(id=self._eid(), source=rn.id, target=tf.id, kind=EdgeKind.included_from)
-                )
-                tasks_data = load_yaml(p)
-                task_list = tasks_data if isinstance(tasks_data, list) else []
-                cur = self._walk_tasks(task_list, tf.id, play_collections, p.as_posix().replace(self.repo_root.as_posix() + "/", ""))
-            else:
-                self.on_warning(f"Role tasks not found for role {name}: {role_path}")
-                cur = rn.id
+            cur = self._expand_role(cur, "role", role_args, play_collections, source_file)
         return cur
 
     def _walk_tasks(
@@ -263,14 +297,7 @@ class _GraphBuilder:
             directive = _task_file_directive(item)
             if directive is not None:
                 dname, path_raw = directive
-                when_raw = item.get("when")
-                when_str: str | None
-                if when_raw is None:
-                    when_str = None
-                elif isinstance(when_raw, bool):
-                    when_str = "true" if when_raw else "false"
-                else:
-                    when_str = str(when_raw)
+                when_str = _when_str(item)
                 if when_str is not None:
                     fork = GraphNode(
                         id=self._nid("fork"),
@@ -313,37 +340,63 @@ class _GraphBuilder:
                 else:
                     cur = self._expand_task_file(cur, dname, path_raw, play_collections, source_file)
                 continue
+            role_directive = _role_directive(item)
+            if role_directive is not None:
+                dname, role_args = role_directive
+                when_str = _when_str(item)
+                if when_str is not None:
+                    fork = GraphNode(
+                        id=self._nid("fork"),
+                        kind=NodeKind.Fork,
+                        label=f"when: {when_str[:80]}",
+                        data={"when": when_str, "file": source_file},
+                    )
+                    self.nodes.append(fork)
+                    self.edges.append(GraphEdge(id=self._eid(), source=cur, target=fork.id, kind=EdgeKind.next))
+                    merge_after = self._nid("merge")
+                    merge_node = GraphNode(
+                        id=merge_after,
+                        kind=NodeKind.Unknown,
+                        label="merge",
+                        data={"synthetic": True},
+                    )
+                    self.nodes.append(merge_node)
+                    end = self._expand_role(
+                        fork.id,
+                        dname,
+                        role_args,
+                        play_collections,
+                        source_file,
+                        first_edge_kind=EdgeKind.on_true,
+                        first_edge_label="run",
+                    )
+                    self.edges.append(
+                        GraphEdge(id=self._eid(), source=end, target=merge_node.id, kind=EdgeKind.next)
+                    )
+                    self.edges.append(
+                        GraphEdge(
+                            id=self._eid(),
+                            source=fork.id,
+                            target=merge_node.id,
+                            kind=EdgeKind.on_false,
+                            label="skip",
+                        )
+                    )
+                    cur = merge_node.id
+                else:
+                    cur = self._expand_role(cur, dname, role_args, play_collections, source_file)
+                continue
             if "role" in item or ("roles" not in item and self._looks_like_role_task(item)):
-                # role as task
                 name = str(item.get("role", ""))
                 if not name:
                     continue
-                role_path = f"roles/{name}/tasks/main.yml"
-                rn = GraphNode(
-                    id=self._nid("role"),
-                    kind=NodeKind.Role,
-                    label=f"role: {name}",
-                    data={"role": name, "file": source_file},
-                )
-                self.nodes.append(rn)
-                self.edges.append(GraphEdge(id=self._eid(), source=cur, target=rn.id, kind=EdgeKind.next))
-                p = self._resolve_repo_path(role_path)
-                if p and p.is_file():
-                    rel = self._rel_from_any_root(p)
-                    tf = GraphNode(
-                        id=self._nid("tasksfile"),
-                        kind=NodeKind.TasksFile,
-                        label=rel,
-                        data={"path": rel},
-                    )
-                    self.nodes.append(tf)
-                    self.edges.append(GraphEdge(id=self._eid(), source=rn.id, target=tf.id, kind=EdgeKind.included_from))
-                    tasks_data = load_yaml(p)
-                    task_list = tasks_data if isinstance(tasks_data, list) else []
-                    cur = self._walk_tasks(task_list, tf.id, play_collections, rel)
-                else:
-                    self.on_warning(f"Role tasks not found for inline role {name}")
-                    cur = rn.id
+                role_args: dict[str, Any] = {"name": name}
+                tasks_from_raw = item.get("tasks_from")
+                if isinstance(tasks_from_raw, str):
+                    lit = _literal_import_path(tasks_from_raw)
+                    if lit:
+                        role_args["tasks_from"] = lit
+                cur = self._expand_role(cur, "role", role_args, play_collections, source_file)
                 continue
 
             scan_task_fqcns(item, play_collections, self.fqcn_seen)
@@ -352,14 +405,7 @@ class _GraphBuilder:
             mk = task_module_key(item)
             fq = fqcn_from_module_key(mk, item, play_collections)
             label = _task_name(item, mk)
-            when_raw = item.get("when")
-            when_str: str | None
-            if when_raw is None:
-                when_str = None
-            elif isinstance(when_raw, bool):
-                when_str = "true" if when_raw else "false"
-            else:
-                when_str = str(when_raw)
+            when_str = _when_str(item)
 
             merge_after = self._nid("merge")
 
@@ -461,6 +507,67 @@ class _GraphBuilder:
         else:
             self.on_warning("import_tasks uses templated path")
         return inc.id
+
+    def _expand_role(
+        self,
+        cur: str,
+        directive: str,
+        role_args: dict[str, Any],
+        play_collections: list[str],
+        source_file: str,
+        *,
+        first_edge_kind: EdgeKind = EdgeKind.next,
+        first_edge_label: str | None = None,
+    ) -> str:
+        name_raw = role_args.get("name")
+        if not isinstance(name_raw, str) or not name_raw.strip():
+            self.on_warning(f"{directive} missing static role name")
+            return cur
+        if "{{" in name_raw or "{%" in name_raw:
+            self.on_warning(f"{directive} uses templated role name; graph incomplete")
+            return cur
+        role_name = name_raw.strip()
+        tasks_from_raw = role_args.get("tasks_from")
+        tasks_from: str | None
+        if tasks_from_raw is None:
+            tasks_from = None
+        elif isinstance(tasks_from_raw, str):
+            tasks_from = _literal_import_path(tasks_from_raw)
+            if tasks_from is None and tasks_from_raw:
+                self.on_warning(f"{directive} tasks_from may be dynamic for role {role_name}")
+        else:
+            tasks_from = None
+
+        rn = GraphNode(
+            id=self._nid("role"),
+            kind=NodeKind.Role,
+            label=f"{directive}: {role_name}",
+            data={
+                directive: role_args,
+                "role": role_name,
+                "file": source_file,
+                "tasks_from": tasks_from_raw,
+            },
+        )
+        self.nodes.append(rn)
+        self.edges.append(
+            GraphEdge(
+                id=self._eid(),
+                source=cur,
+                target=rn.id,
+                kind=first_edge_kind,
+                label=first_edge_label,
+            )
+        )
+        resolved = self._resolve_role_tasks_file(role_name, tasks_from)
+        if resolved and resolved.is_file():
+            rel = self._rel_from_any_root(resolved)
+            rn.data["tasks_file"] = rel
+            nested = load_yaml(resolved)
+            nlist = nested if isinstance(nested, list) else []
+            return self._walk_tasks(nlist, rn.id, play_collections, rel)
+        self.on_warning(f"{directive} tasks not found for role {role_name}")
+        return rn.id
 
     def _looks_like_role_task(self, item: dict[str, Any]) -> bool:
         # role as dict without 'role' key but with role parameters - skip for MVP

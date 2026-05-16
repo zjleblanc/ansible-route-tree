@@ -190,3 +190,19 @@ Also in `src/graph/constants.ts`:
 | `src/InnerApp.tsx` | `pathViewMode`, simulate → branch choices |
 | `src/lib/browserPersistence.ts` | Persist `pathViewMode` in saved snapshots |
 | `src/graph/nodeMetadata.ts` | Include `tasks_file` subtitle |
+
+---
+
+## 2026-05-16 — import_role and include_role expansion
+
+**See also**: [Backend changelog — same feature](../backend/CHANGELOG.md#2026-05-16--import_role-and-include_role-expansion)
+
+**Changes**
+
+- **Role subtitles** — `Role` nodes show `data.tasks_file` in the graph subtitle when a role’s tasks file was resolved and expanded (same as `Include` nodes).
+
+**Related files**
+
+| File | Role |
+|------|------|
+| `src/graph/nodeMetadata.ts` | `tasks_file` subtitle for `Role` and `Include` |

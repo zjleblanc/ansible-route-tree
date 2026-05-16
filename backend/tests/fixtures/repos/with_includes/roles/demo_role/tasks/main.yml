@@ -1,0 +1,4 @@
+---
+- name: Demo role main task
+  ansible.builtin.debug:
+    msg: demo main
