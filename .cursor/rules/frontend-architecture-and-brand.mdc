@@ -23,3 +23,9 @@ alwaysApply: false
 - **Custom graph nodes** (`flowNodes.tsx`): May use inline layout styles for structure; borders/outlines should come from `data` supplied by `flowElements.ts` / `nodeChromeForKind`, not hard-coded competing palettes per node.
 
 If a change spans API + UI, touch the smallest set of files above rather than collapsing logic back into a single file.
+
+# Changelog ([frontend/CHANGELOG.md](../../frontend/CHANGELOG.md))
+
+- The **Baseline** section describes the frontend as-shipped; do not duplicate it in entries.
+- **Add a new dated section only when the user explicitly asks** to update the changelog. Do not add entries proactively or maintain an “Unreleased” section.
+- Entry format: `## YYYY-MM-DD — Short title`, then changes, tuning notes, and related files as needed.

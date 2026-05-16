@@ -1,6 +1,17 @@
 import type { GraphEdge, RouteGraph } from "../types/routeGraph";
 import { LAYER_GAP_X, PLAY_ROW_GAP, WITHIN_PLAY_STACK_Y } from "./constants";
 
+/** Playbook node id, or the first node with no incoming edges. */
+export function graphRootNodeId(g: RouteGraph): string | null {
+  if (g.nodes.length === 0) return null;
+  const incoming = new Set(g.edges.map((e) => e.target));
+  return (
+    g.nodes.find((n) => n.kind === "Playbook")?.id ??
+    g.nodes.find((n) => !incoming.has(n.id))?.id ??
+    g.nodes[0]!.id
+  );
+}
+
 /**
  * Longest-path horizontal layers from the Playbook root, plus one vertical lane per play:
  * band 0 = preamble (playbook / imports before the first hosts play); band n matches the
@@ -23,10 +34,7 @@ export function layoutNodes(g: RouteGraph): Map<string, { x: number; y: number }
     incoming.get(e.target)!.push(e);
   }
 
-  const root =
-    g.nodes.find((n) => n.kind === "Playbook")?.id ??
-    g.nodes.find((n) => (incoming.get(n.id) ?? []).length === 0)?.id ??
-    g.nodes[0]!.id;
+  const root = graphRootNodeId(g) ?? g.nodes[0]!.id;
 
   const reachable = new Set<string>();
   const stack = [root];

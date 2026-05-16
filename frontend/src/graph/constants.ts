@@ -10,3 +10,13 @@ export const NODE_DIM = { fork: { width: 260, height: 168 }, art: { width: 200, 
 
 /** Active edge / primary accent for React Flow (matches app primary teal). */
 export const PRIMARY_ACCENT = "#37a3a3";
+
+/** Initial viewport when a route graph loads: playbook node anchored toward the top-left. */
+export const GRAPH_ROOT_FOCUS = {
+  /** Base offset from the React Flow pane edge to the playbook node. */
+  paddingLeft: 48,
+  paddingTop: 48,
+  /** Extra gap between the node box and the pane edge (on top of padding). */
+  containerBuffer: 10,
+  zoom: 0.85,
+} as const;

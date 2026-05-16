@@ -4,13 +4,36 @@ import {
   Controls,
   MiniMap,
   ReactFlow,
+  useReactFlow,
   type Edge,
   type Node,
 } from "@xyflow/react";
+import { useEffect, useRef } from "react";
 import type { GraphNode, RouteGraph } from "../types/routeGraph";
 import { PRIMARY_ACCENT } from "../graph/constants";
+import { viewportFocusedOnRootNode, rootFlowNode } from "../graph/focusRootViewport";
 import { flowNodeTypes } from "../graph/flowNodes";
+import { graphRootNodeId } from "../graph/layoutNodes";
 import type { LoadingPhase } from "./RepoFormCard";
+
+function GraphRootFocus({ graph, nodes }: { graph: RouteGraph; nodes: Node[] }) {
+  const { setViewport, viewportInitialized } = useReactFlow();
+  const focusedGraphRef = useRef<RouteGraph | null>(null);
+
+  useEffect(() => {
+    if (!viewportInitialized || nodes.length === 0) return;
+    if (focusedGraphRef.current === graph) return;
+    const root = rootFlowNode(nodes, graphRootNodeId(graph));
+    if (!root) return;
+    focusedGraphRef.current = graph;
+    const frame = requestAnimationFrame(() => {
+      void setViewport(viewportFocusedOnRootNode(root), { duration: 150 });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [graph, nodes, setViewport, viewportInitialized]);
+
+  return null;
+}
 
 export type RouteGraphPanelProps = {
   graph: RouteGraph | null;
@@ -37,8 +60,6 @@ export function RouteGraphPanel({
           nodes={nodes}
           edges={edges}
           nodeTypes={flowNodeTypes}
-          fitView
-          fitViewOptions={{ padding: 0.12, minZoom: 0.04, maxZoom: 1.25 }}
           minZoom={0.02}
           maxZoom={1.5}
           defaultEdgeOptions={{ type: "straight", style: { stroke: PRIMARY_ACCENT, strokeWidth: 2 } }}
@@ -47,6 +68,7 @@ export function RouteGraphPanel({
             if (gn) onNodeClick(gn);
           }}
         >
+          <GraphRootFocus graph={graph} nodes={nodes} />
           <MiniMap
             pannable
             zoomable

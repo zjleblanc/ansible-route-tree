@@ -54,7 +54,6 @@ export function buildFlowElements(
       type: "straight",
       source: e.source,
       target: e.target,
-      label: e.label || e.kind,
       animated: !inactive,
       style: {
         stroke: inactive ? "#c7c7c7" : PRIMARY_ACCENT,

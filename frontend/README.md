@@ -11,6 +11,8 @@ Cursor loads **[`.cursor/rules/frontend-architecture-and-brand.mdc`](../.cursor/
 
 Repo-level pointers: **[`AGENTS.md`](../AGENTS.md)**.
 
+**Changelog**: [CHANGELOG.md](CHANGELOG.md) — baseline description of the UI and notes on graph/viewport behavior.
+
 ## Run locally
 
 From this folder (with the backend proxy or API available as configured in Vite):

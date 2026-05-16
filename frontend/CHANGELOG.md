@@ -1,0 +1,88 @@
+# Frontend changelog
+
+All notable UI changes for the Ansible Route Tree frontend are documented here. For architecture and contribution conventions, see [README.md](README.md).
+
+**Entries**: Add a new dated section only when the user asks. Do not maintain an “Unreleased” section or pre-write future entries.
+
+## Baseline
+
+The frontend is a **Vite + React 18** single-page app that visualizes Ansible playbook route trees returned by the backend session API.
+
+**Stack and shell**
+
+- **PatternFly 6** for page layout, forms, alerts, and the node detail drawer.
+- **React Flow** (`@xyflow/react`) for the interactive route graph (pan, zoom, minimap, controls).
+- **Red Hat brand alignment**: graph node outlines and edge accents use tokens from `src/graph/nodeChrome.ts` and `PRIMARY_ACCENT` in `src/graph/constants.ts`, consistent with PatternFly overrides in `src/index.css`.
+
+**User workflow**
+
+1. Enter a Git repository URL (and optional ref / credentials) and **Analyze repository** → receive a session id and list of playbooks.
+2. Select a playbook and **Load route graph** → fetch `RouteGraph` JSON and render nodes and edges.
+3. Explore the graph: click nodes for JSON details; on fork nodes, choose **True** / **False** to highlight one branch and dim the other.
+4. Optionally **Evaluate forks** with `env` and `extra_vars` JSON to populate simulation hints in the side panel.
+5. Save and reload route trees in the browser (local persistence only; re-analyze to start a new server session).
+
+**Code organization**
+
+| Area | Location |
+|------|----------|
+| App shell (`ReactFlowProvider`) | `src/App.tsx` |
+| State and API wiring | `src/InnerApp.tsx` |
+| HTTP | `src/api/sessionApi.ts` |
+| Graph types | `src/types/routeGraph.ts` |
+| Layout, styling, React Flow mapping | `src/graph/` |
+| Presentational UI | `src/components/` |
+
+**Graph behavior (baseline)**
+
+- Layout is computed in `layoutNodes.ts`: horizontal layers follow execution order from the playbook root; vertical bands separate preamble vs. each `Play` in YAML order.
+- Nodes are custom React Flow types (`art`, `fork`) in `flowNodes.tsx`; edges are straight strokes using `PRIMARY_ACCENT`, with inactive fork branches grayed out when a branch is selected.
+- The graph panel fills the main content area (`art-graph-host` in `index.css`) with a loading overlay while a graph request is in flight.
+
+---
+
+## 2026-05-16 — Graph view: cleaner edges and initial focus on playbook
+
+**Changes**
+
+- **Edge labels removed** — Connectors no longer display backend edge kinds or labels (e.g. `run`, `next`). `flowElements.ts` builds edges without a `label` property so the graph stays readable; edge styling (color, animation, fork branch dimming) is unchanged.
+- **Initial viewport on load** — Replacing full-graph `fitView`, a new focus path runs when a `RouteGraph` is first loaded (fresh fetch or saved session):
+  - The **playbook root** is resolved via `graphRootNodeId()` in `layoutNodes.ts` (kind `Playbook`, else first node with no incoming edges).
+  - `GraphRootFocus` in `RouteGraphPanel.tsx` calls `setViewport` with values from `viewportFocusedOnRootNode()` in `focusRootViewport.ts`, placing the root node near the **top-left** of the pane at a fixed zoom.
+  - Focus runs **once per loaded graph** (tracked by `RouteGraph` reference). Toggling fork branches does not reset pan/zoom.
+
+**Tuning initial graph focus**
+
+Edit `GRAPH_ROOT_FOCUS` in `src/graph/constants.ts`:
+
+```ts
+export const GRAPH_ROOT_FOCUS = {
+  paddingLeft: 48,  // px from left edge of the React Flow pane to the root node
+  paddingTop: 48,   // px from top edge
+  zoom: 0.85,       // initial zoom (React Flow min/max still apply on the pane)
+} as const;
+```
+
+- Increase `paddingLeft` / `paddingTop` to move the playbook node further from the corner.
+- Raise `zoom` (up to `maxZoom` on `<ReactFlow>`, currently `1.5`) for a closer default view; lower it to see more of the tree without panning.
+- Viewport math lives in `viewportFocusedOnRootNode()` if you need a different anchor (e.g. center of the node instead of its top-left position).
+
+**Tuning layout (node spacing)**
+
+Also in `src/graph/constants.ts`:
+
+| Constant | Default | Effect |
+|----------|---------|--------|
+| `LAYER_GAP_X` | `320` | Horizontal distance between execution layers |
+| `PLAY_ROW_GAP` | `300` | Vertical distance between play lanes |
+| `WITHIN_PLAY_STACK_Y` | `80` | Vertical stack offset when multiple nodes share a layer |
+| `NODE_DIM` | fork / art sizes | Default width/height before React Flow measures nodes |
+
+**Related files**
+
+| File | Role |
+|------|------|
+| `src/graph/flowElements.ts` | Builds nodes/edges (no edge labels) |
+| `src/graph/focusRootViewport.ts` | Viewport calculation for root focus |
+| `src/graph/layoutNodes.ts` | `graphRootNodeId()`, layout positions |
+| `src/components/RouteGraphPanel.tsx` | `GraphRootFocus`, React Flow host |
