@@ -11,6 +11,7 @@ import {
   ToolbarContent,
   ToolbarItem,
 } from "@patternfly/react-core";
+import { UploadIcon, SaveIcon, TrashIcon } from "@patternfly/react-icons";
 import type { SavedRouteSnapshot } from "../lib/browserPersistence";
 
 export type SavedSessionsCardProps = {
@@ -46,7 +47,7 @@ export function SavedSessionsCard({
         {hasSaved && (
           <>
             <p style={{ marginBottom: 12, fontSize: 12 }}>
-              Load a previously saved tree from this browser. Re-run <strong>Analyze repository</strong> before using
+              Load a previously saved tree from this browser. Re-run <strong>Analyze</strong> before using
               server features that require a live session.
             </p>
             <FormGroup label="Saved session" fieldId="saved-session-select">
@@ -70,14 +71,22 @@ export function SavedSessionsCard({
                     </FormSelect>
                   </ToolbarItem>
                   <ToolbarItem>
-                    <Button variant="primary" onClick={onLoadSelected} isDisabled={!selectedSnapshotId}>
-                      Load
-                    </Button>
+                    <Button
+                      variant="primary"
+                      icon={<UploadIcon />}
+                      aria-label="Load"
+                      onClick={onLoadSelected}
+                      isDisabled={!selectedSnapshotId}
+                    />
                   </ToolbarItem>
                   <ToolbarItem>
-                    <Button variant="danger" onClick={onDeleteSelected} isDisabled={!selectedSnapshotId}>
-                      Delete
-                    </Button>
+                    <Button
+                      variant="danger"
+                      icon={<TrashIcon />}
+                      aria-label="Delete"
+                      onClick={onDeleteSelected}
+                      isDisabled={!selectedSnapshotId}
+                    />
                   </ToolbarItem>
                 </ToolbarContent>
               </Toolbar>
@@ -98,9 +107,7 @@ export function SavedSessionsCard({
                   />
                 </ToolbarItem>
                 <ToolbarItem>
-                  <Button onClick={onSaveCurrent} isDisabled={!saveName.trim()}>
-                    Save current tree
-                  </Button>
+                  <Button icon={<SaveIcon />} aria-label="Save" onClick={onSaveCurrent} isDisabled={!saveName.trim()} />
                 </ToolbarItem>
               </ToolbarContent>
             </Toolbar>

@@ -145,3 +145,22 @@ Also in `src/graph/constants.ts`:
 | `src/graph/focusRootViewport.ts` | Viewport calculation for root focus |
 | `src/graph/layoutNodes.ts` | `graphRootNodeId()`, layout positions |
 | `src/components/RouteGraphPanel.tsx` | `GraphRootFocus`, React Flow host |
+
+---
+
+## 2026-05-16 — Repository and saved-tree action controls
+
+**Changes**
+
+- **Connect to repository (`RepoFormCard.tsx`)** — Primary actions use shorter labels (**Analyze**, **Graph**) with PatternFly icons (`ProcessAutomationIcon`, `RouteIcon`). **Graph** and the playbook selector appear only after a successful analyze (`sessionId`). Buttons sit above the selector; analyze progress and the “N playbooks discovered” hint sit between the buttons and the select (hint text says “choose one below”). Graph/simulate loading messages stay in the graph and simulation panels, not this card.
+- **Saved route trees (`SavedSessionsCard.tsx`)** — **Load**, **Delete**, and **Save** are icon-only toolbar buttons (`ImportIcon`, `TrashIcon`, `SaveIcon`) with `aria-label`s. Help copy refers to **Analyze** instead of “Analyze repository”.
+- **Layout CSS (`index.css`)** — `art-repo-actions` stacks buttons, notes, and playbook select with tight vertical spacing; toolbar padding inside that block is removed to avoid a large gap above the hint.
+
+**Related files**
+
+| File | Role |
+|------|------|
+| `src/components/RepoFormCard.tsx` | Analyze/graph actions, conditional playbook select, inline notes |
+| `src/components/SavedSessionsCard.tsx` | Icon-only load/delete/save controls |
+| `src/InnerApp.tsx` | Passes `loadingPhase` into `RepoFormCard` |
+| `src/index.css` | `art-repo-actions`, `art-repo-actions-notes`, `art-repo-hint` |

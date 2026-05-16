@@ -13,6 +13,7 @@ import {
   ToolbarContent,
   ToolbarItem,
 } from "@patternfly/react-core";
+import { ProcessAutomationIcon, RouteIcon } from "@patternfly/react-icons";
 import type { PlaybookInfo } from "../types/routeGraph";
 
 export type LoadingPhase = null | "analyze" | "graph" | "simulate";
@@ -30,7 +31,8 @@ export type RepoFormCardProps = {
   playbook: string;
   setPlaybook: (v: string) => void;
   loading: boolean;
-  /** Shown under the toolbar while analyze, graph load, or simulate is in progress */
+  loadingPhase: LoadingPhase;
+  /** Analyze progress message (shown between action buttons and playbook select) */
   formLoadingMessage: string | null;
   sessionId: string | null;
   onAnalyze: () => void;
@@ -50,11 +52,16 @@ export function RepoFormCard({
   playbook,
   setPlaybook,
   loading,
+  loadingPhase,
   formLoadingMessage,
   sessionId,
   onAnalyze,
   onLoadGraph,
 }: RepoFormCardProps) {
+  const hasAnalyzed = sessionId !== null;
+  const showAnalyzeProgress = loadingPhase === "analyze" && formLoadingMessage !== null;
+  const showPlaybooksHint = hasAnalyzed && playbooks.length > 0;
+
   return (
     <Card>
       <CardTitle>Connect to repository</CardTitle>
@@ -77,54 +84,73 @@ export function RepoFormCard({
           <FormGroup label="Password / token (optional)" fieldId="pass">
             <TextInput id="pass" type="password" value={password} onChange={(_e, v) => setPassword(v)} />
           </FormGroup>
-          <Toolbar>
-            <ToolbarContent>
-              <ToolbarItem>
-                <Button variant="primary" onClick={onAnalyze} isDisabled={loading || !gitUrl}>
-                  Analyze repository
-                </Button>
-              </ToolbarItem>
-              <ToolbarItem>
-                {playbooks.length > 0 ? (
-                  <FormSelect
-                    id="playbook-select"
-                    className="art-playbook-select"
-                    value={playbook}
-                    onChange={(_e, value) => setPlaybook(value)}
-                    aria-label="Playbook path"
+          <div className="art-repo-actions">
+            <Toolbar>
+              <ToolbarContent>
+                <ToolbarItem>
+                  <Button
+                    variant="primary"
+                    icon={<ProcessAutomationIcon />}
+                    onClick={onAnalyze}
+                    isDisabled={loading || !gitUrl}
                   >
-                    {playbooks.map((p) => (
-                      <FormSelectOption key={p.path} value={p.path} label={p.path} />
-                    ))}
-                  </FormSelect>
-                ) : (
-                  <TextInput
-                    type="text"
-                    value={playbook}
-                    onChange={(_e, v) => setPlaybook(v)}
-                    placeholder="playbook path"
-                    aria-label="Playbook path"
-                  />
+                    Analyze
+                  </Button>
+                </ToolbarItem>
+                {hasAnalyzed && (
+                  <ToolbarItem>
+                    <Button icon={<RouteIcon />} onClick={onLoadGraph} isDisabled={loading || !playbook}>
+                      Graph
+                    </Button>
+                  </ToolbarItem>
                 )}
-              </ToolbarItem>
-              <ToolbarItem>
-                <Button onClick={onLoadGraph} isDisabled={loading || !sessionId || !playbook}>
-                  Load route graph
-                </Button>
-              </ToolbarItem>
-            </ToolbarContent>
-          </Toolbar>
-          {formLoadingMessage && (
-            <div className="art-form-loading" role="status" aria-live="polite">
-              <Spinner size="md" aria-label={formLoadingMessage} />
-              <span>{formLoadingMessage}</span>
-            </div>
-          )}
-          {playbooks.length > 0 && (
-            <p style={{ marginTop: 8, fontSize: 12 }}>
-              {playbooks.length} playbook{playbooks.length === 1 ? "" : "s"} discovered — choose one above.
-            </p>
-          )}
+              </ToolbarContent>
+            </Toolbar>
+            {(showAnalyzeProgress || showPlaybooksHint) && (
+              <div className="art-repo-actions-notes">
+                {showAnalyzeProgress && (
+                  <div className="art-form-loading" role="status" aria-live="polite">
+                    <Spinner size="md" aria-label={formLoadingMessage} />
+                    <span>{formLoadingMessage}</span>
+                  </div>
+                )}
+                {showPlaybooksHint && (
+                  <p className="art-repo-hint">
+                    {playbooks.length} playbook{playbooks.length === 1 ? "" : "s"} discovered — choose one below.
+                  </p>
+                )}
+              </div>
+            )}
+            {hasAnalyzed && (
+              <Toolbar>
+                <ToolbarContent>
+                  <ToolbarItem>
+                    {playbooks.length > 0 ? (
+                      <FormSelect
+                        id="playbook-select"
+                        className="art-playbook-select"
+                        value={playbook}
+                        onChange={(_e, value) => setPlaybook(value)}
+                        aria-label="Playbook path"
+                      >
+                        {playbooks.map((p) => (
+                          <FormSelectOption key={p.path} value={p.path} label={p.path} />
+                        ))}
+                      </FormSelect>
+                    ) : (
+                      <TextInput
+                        type="text"
+                        value={playbook}
+                        onChange={(_e, v) => setPlaybook(v)}
+                        placeholder="playbook path"
+                        aria-label="Playbook path"
+                      />
+                    )}
+                  </ToolbarItem>
+                </ToolbarContent>
+              </Toolbar>
+            )}
+          </div>
         </Form>
       </CardBody>
     </Card>

@@ -281,6 +281,7 @@ export function InnerApp() {
             playbook={playbook}
             setPlaybook={setPlaybook}
             loading={loading}
+            loadingPhase={loadingPhase}
             formLoadingMessage={formLoadingMessage}
             sessionId={sessionId}
             onAnalyze={analyze}
