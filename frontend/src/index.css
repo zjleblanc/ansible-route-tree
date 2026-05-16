@@ -77,8 +77,8 @@ body {
 }
 
 .art-main-grid {
-  flex: 1;
-  min-height: 0;
+  flex: 0 1 auto;
+  align-self: flex-start;
   width: 100%;
   box-sizing: border-box;
   display: grid;
@@ -87,12 +87,67 @@ body {
   align-items: stretch;
 }
 
+.art-graph-cell,
+.art-simulation-cell {
+  min-width: 0;
+  min-height: 0;
+}
+
+.art-graph-cell {
+  display: flex;
+  flex-direction: column;
+}
+
+.art-simulation-cell {
+  display: flex;
+  align-items: flex-start;
+}
+
+.art-simulation-card {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.art-simulation-card .pf-v6-c-card__body {
+  min-width: 0;
+}
+
+.art-simulation-evaluate {
+  margin-top: 16px;
+}
+
+.art-simulation-collections {
+  margin-top: 12px;
+  min-width: 0;
+}
+
+.art-simulation-collections ul {
+  margin: 0;
+  padding-left: 16px;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.art-simulation-card .pf-v6-c-form-control > textarea:focus,
+.art-simulation-card .pf-v6-c-form-control > textarea:focus-visible {
+  outline: none;
+}
+
 .art-graph-host {
   position: relative;
+  flex: 1;
   width: 100%;
-  min-height: 420px;
-  height: calc(100dvh - 240px);
-  max-height: calc(100dvh - 180px);
+  min-height: 240px;
+  height: 100%;
+}
+
+.art-graph-host .react-flow {
+  width: 100%;
+  height: 100%;
 }
 
 .art-graph-loading-overlay {

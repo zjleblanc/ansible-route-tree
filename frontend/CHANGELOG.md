@@ -41,6 +41,23 @@ The frontend is a **Vite + React 18** single-page app that visualizes Ansible pl
 
 ---
 
+## 2026-05-16 — Simulation card layout and matched graph height
+
+**Changes**
+
+- **Simulation card (`SimulationCard.tsx`, `index.css`)** — Collections list wraps and stays inside the card border; added spacing above **Evaluate forks**; removed the default blue focus ring on env / `extra_vars` textareas. The card uses natural content height (`height: auto`, `overflow: visible`) so long collection lists are not clipped.
+- **Graph panel height** — The React Flow host no longer uses viewport-based `calc(100dvh …)` sizing. `InnerApp.tsx` wraps the graph and simulation columns in `art-graph-cell` / `art-simulation-cell`; CSS grid row height follows the simulation card, and `art-graph-host` plus `.react-flow` fill that height (`flex: 1`, `height: 100%`). A `240px` minimum applies when the card is very short (empty graph state).
+
+**Related files**
+
+| File | Role |
+|------|------|
+| `src/components/SimulationCard.tsx` | Simulation form, collections, evaluate forks |
+| `src/InnerApp.tsx` | Grid column wrappers for graph and simulation |
+| `src/index.css` | `art-main-grid`, `art-graph-cell`, `art-simulation-cell`, `art-simulation-card`, `art-graph-host` |
+
+---
+
 ## 2026-05-16 — Graph view: cleaner edges and initial focus on playbook
 
 **Changes**

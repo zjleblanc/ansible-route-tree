@@ -27,7 +27,7 @@ export function SimulationCard({
   onEvaluateForks,
 }: SimulationCardProps) {
   return (
-    <Card>
+    <Card className="art-simulation-card">
       <CardBody>
         <Title headingLevel="h4" size="md">
           Likely path (simulation)
@@ -41,7 +41,12 @@ export function SimulationCard({
         <FormGroup label="extra_vars (JSON)" fieldId="extra-json">
           <TextArea id="extra-json" value={extraJson} onChange={(_e, v) => setExtraJson(v)} rows={4} />
         </FormGroup>
-        <Button variant="secondary" onClick={onEvaluateForks} isDisabled={loading || !sessionId || !playbook}>
+        <Button
+          className="art-simulation-evaluate"
+          variant="secondary"
+          onClick={onEvaluateForks}
+          isDisabled={loading || !sessionId || !playbook}
+        >
           Evaluate forks
         </Button>
         {forkHints && (
@@ -64,11 +69,11 @@ export function SimulationCard({
           </Alert>
         ) : null}
         {graph?.collections?.length ? (
-          <div style={{ marginTop: 12 }}>
+          <div className="art-simulation-collections">
             <Title headingLevel="h5" size="md">
               Collections
             </Title>
-            <ul style={{ fontSize: 12, paddingLeft: 16 }}>
+            <ul>
               {graph.collections.map((c) => (
                 <li key={c.fqcn_prefix}>
                   {c.fqcn_prefix} — {c.source}

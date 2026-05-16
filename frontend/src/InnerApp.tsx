@@ -300,26 +300,30 @@ export function InnerApp() {
 
       <PageSection isFilled isWidthLimited={false} className="art-app-section-grow">
         <div className="art-main-grid">
-          <RouteGraphPanel
-            graph={graph}
-            nodes={nodes}
-            edges={edges}
-            loadingPhase={loadingPhase}
-            graphLoadingMessage={graphLoadingMessage}
-            onNodeClick={onNodeClick}
-          />
-          <SimulationCard
-            envJson={envJson}
-            setEnvJson={setEnvJson}
-            extraJson={extraJson}
-            setExtraJson={setExtraJson}
-            loading={loading}
-            sessionId={sessionId}
-            playbook={playbook}
-            forkHints={forkHints}
-            graph={graph}
-            onEvaluateForks={runSimulate}
-          />
+          <div className="art-graph-cell">
+            <RouteGraphPanel
+              graph={graph}
+              nodes={nodes}
+              edges={edges}
+              loadingPhase={loadingPhase}
+              graphLoadingMessage={graphLoadingMessage}
+              onNodeClick={onNodeClick}
+            />
+          </div>
+          <div className="art-simulation-cell">
+            <SimulationCard
+              envJson={envJson}
+              setEnvJson={setEnvJson}
+              extraJson={extraJson}
+              setExtraJson={setExtraJson}
+              loading={loading}
+              sessionId={sessionId}
+              playbook={playbook}
+              forkHints={forkHints}
+              graph={graph}
+              onEvaluateForks={runSimulate}
+            />
+          </div>
         </div>
       </PageSection>
 
