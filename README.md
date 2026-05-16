@@ -24,3 +24,9 @@ Open the Vite URL (default `http://127.0.0.1:5173`). The dev server proxies `/se
 ```bash
 cd backend && .venv/bin/pytest
 ```
+
+## License
+
+Copyright 2026 Zach LeBlanc.
+
+Licensed under the Apache License, Version 2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
