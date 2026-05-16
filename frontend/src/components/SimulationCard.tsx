@@ -1,4 +1,14 @@
-import { Alert, Button, Card, CardBody, FormGroup, TextArea, Title } from "@patternfly/react-core";
+import {
+  Alert,
+  Button,
+  Card,
+  CardBody,
+  FormGroup,
+  Radio,
+  TextArea,
+  Title,
+} from "@patternfly/react-core";
+import type { PathViewMode } from "../graph/activePath";
 import type { ForkEval, RouteGraph } from "../types/routeGraph";
 
 export type SimulationCardProps = {
@@ -11,6 +21,8 @@ export type SimulationCardProps = {
   playbook: string;
   forkHints: ForkEval[] | null;
   graph: RouteGraph | null;
+  pathViewMode: PathViewMode;
+  setPathViewMode: (mode: PathViewMode) => void;
   onEvaluateForks: () => void;
 };
 
@@ -24,6 +36,8 @@ export function SimulationCard({
   playbook,
   forkHints,
   graph,
+  pathViewMode,
+  setPathViewMode,
   onEvaluateForks,
 }: SimulationCardProps) {
   return (
@@ -35,6 +49,25 @@ export function SimulationCard({
         <p style={{ marginBottom: 8, fontSize: 12 }}>
           Provide JSON for process environment and extra vars to evaluate simple <code>when</code> expressions.
         </p>
+        <FormGroup label="Route view" fieldId="path-view-all">
+          <Radio
+            id="path-view-all"
+            name="path-view"
+            label="Show all paths"
+            description="Every branch is visible in the graph."
+            isChecked={pathViewMode === "all"}
+            onChange={() => setPathViewMode("all")}
+          />
+          <Radio
+            id="path-view-active"
+            name="path-view"
+            label="Active path only"
+            description="Hide nodes on branches that are not taken. Uses fork True/False on each when node, or evaluate-forks results."
+            className="pf-v6-u-mt-sm"
+            isChecked={pathViewMode === "active"}
+            onChange={() => setPathViewMode("active")}
+          />
+        </FormGroup>
         <FormGroup label="env (JSON object of strings)" fieldId="env-json">
           <TextArea id="env-json" value={envJson} onChange={(_e, v) => setEnvJson(v)} rows={4} />
         </FormGroup>

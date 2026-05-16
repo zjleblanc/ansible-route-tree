@@ -1,0 +1,12 @@
+---
+- name: Add df results pre remediation
+  when: incident_sys_id is defined
+  ansible.builtin.include_tasks: capture_df_results.yml
+
+- name: Get volume info
+  ansible.builtin.debug:
+    msg: volume info
+
+- name: Resize volume
+  ansible.builtin.debug:
+    msg: resize

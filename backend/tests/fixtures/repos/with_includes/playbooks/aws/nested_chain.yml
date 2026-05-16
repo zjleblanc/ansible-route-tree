@@ -1,0 +1,7 @@
+---
+- name: Nested include chain
+  hosts: localhost
+  gather_facts: false
+  tasks:
+    - name: Start chain
+      import_tasks: tasks/nested_include.yml

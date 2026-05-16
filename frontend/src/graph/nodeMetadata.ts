@@ -22,5 +22,11 @@ export function nodeMetadataSubtitle(n: GraphNode): string | undefined {
   if (n.kind === "Task" && m.module != null && String(m.module).length > 0) {
     return String(m.module);
   }
+  if (n.kind === "Include") {
+    const tasksFile = n.data?.tasks_file;
+    if (typeof tasksFile === "string" && tasksFile.length > 0) {
+      return tasksFile;
+    }
+  }
   return undefined;
 }

@@ -1,0 +1,20 @@
+---
+- name: Add disk space to EC2 instance
+  hosts: localhost
+  gather_facts: false
+  tasks:
+    - name: Gather instance info
+      ansible.builtin.debug:
+        msg: gather
+
+    - name: Resize volume | RHEL
+      when: host_platform is search('red hat')
+      ansible.builtin.include_tasks: tasks/resize_vol_rhel.yml
+
+    - name: Resize volume | Windows
+      when: host_platform is search('windows')
+      ansible.builtin.include_tasks: tasks/resize_vol_windows.yml
+
+    - name: Post resize
+      ansible.builtin.debug:
+        msg: done

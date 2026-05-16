@@ -36,6 +36,22 @@ def _literal_import_path(val: Any) -> str | None:
     return None
 
 
+_TASK_FILE_DIRECTIVES = frozenset({"include_tasks", "import_tasks"})
+
+
+def _task_file_directive(item: dict[str, Any]) -> tuple[str, Any] | None:
+    for key in _TASK_FILE_DIRECTIVES:
+        if key in item:
+            return key, item[key]
+    for key, val in item.items():
+        if key == "name":
+            continue
+        bare = key.rsplit(".", 1)[-1]
+        if bare in _TASK_FILE_DIRECTIVES:
+            return bare, val
+    return None
+
+
 def _play_metadata(play: dict[str, Any]) -> dict[str, Any]:
     hosts = play.get("hosts")
     if hosts is None:
@@ -87,6 +103,15 @@ class _GraphBuilder:
             if p.is_file():
                 return p
         return None
+
+    def _resolve_task_file_path(self, rel: str, source_file: str) -> Path | None:
+        parent = Path(source_file).parent
+        if parent.parts:
+            from_source = (parent / rel).as_posix()
+            found = self._resolve_repo_path(from_source)
+            if found:
+                return found
+        return self._resolve_repo_path(rel)
 
     def _rel_from_any_root(self, p: Path) -> str:
         for root in [self.repo_root, *self.extra_roots]:
@@ -235,53 +260,58 @@ class _GraphBuilder:
             if "block" in item:
                 cur = self._walk_block(item, cur, play_collections, source_file)
                 continue
-            if "import_tasks" in item:
-                path = _literal_import_path(item.get("import_tasks"))
-                inc = GraphNode(
-                    id=self._nid("include"),
-                    kind=NodeKind.Include,
-                    label=f"import_tasks: {path or item.get('import_tasks')}",
-                    data={"import_tasks": item.get("import_tasks"), "path": path},
-                )
-                self.nodes.append(inc)
-                self.edges.append(GraphEdge(id=self._eid(), source=cur, target=inc.id, kind=EdgeKind.next))
-                if path:
-                    resolved = self._resolve_repo_path(path)
-                    if resolved and resolved.is_file():
-                        rel = self._rel_from_any_root(resolved)
-                        nested = load_yaml(resolved)
-                        nlist = nested if isinstance(nested, list) else []
-                        tf = GraphNode(
-                            id=self._nid("tasksfile"),
-                            kind=NodeKind.TasksFile,
-                            label=rel,
-                            data={"path": rel},
-                        )
-                        self.nodes.append(tf)
-                        self.edges.append(
-                            GraphEdge(id=self._eid(), source=inc.id, target=tf.id, kind=EdgeKind.included_from)
-                        )
-                        cur = self._walk_tasks(nlist, tf.id, play_collections, rel)
-                    else:
-                        self.on_warning(f"import_tasks file not found: {path}")
-                        cur = inc.id
+            directive = _task_file_directive(item)
+            if directive is not None:
+                dname, path_raw = directive
+                when_raw = item.get("when")
+                when_str: str | None
+                if when_raw is None:
+                    when_str = None
+                elif isinstance(when_raw, bool):
+                    when_str = "true" if when_raw else "false"
                 else:
-                    self.on_warning("import_tasks uses templated path")
-                    cur = inc.id
-                continue
-            if "include_tasks" in item:
-                path = _literal_import_path(item.get("include_tasks"))
-                unk = GraphNode(
-                    id=self._nid("unk"),
-                    kind=NodeKind.Unknown,
-                    label=f"include_tasks: {path or item.get('include_tasks')}",
-                    data={"include_tasks": item.get("include_tasks"), "path": path},
-                )
-                self.nodes.append(unk)
-                self.edges.append(GraphEdge(id=self._eid(), source=cur, target=unk.id, kind=EdgeKind.next))
-                if not path:
-                    self.on_warning("include_tasks may be dynamic; graph incomplete")
-                cur = unk.id
+                    when_str = str(when_raw)
+                if when_str is not None:
+                    fork = GraphNode(
+                        id=self._nid("fork"),
+                        kind=NodeKind.Fork,
+                        label=f"when: {when_str[:80]}",
+                        data={"when": when_str, "file": source_file},
+                    )
+                    self.nodes.append(fork)
+                    self.edges.append(GraphEdge(id=self._eid(), source=cur, target=fork.id, kind=EdgeKind.next))
+                    merge_after = self._nid("merge")
+                    merge_node = GraphNode(
+                        id=merge_after,
+                        kind=NodeKind.Unknown,
+                        label="merge",
+                        data={"synthetic": True},
+                    )
+                    self.nodes.append(merge_node)
+                    end = self._expand_task_file(
+                        fork.id,
+                        dname,
+                        path_raw,
+                        play_collections,
+                        source_file,
+                        first_edge_kind=EdgeKind.on_true,
+                        first_edge_label="run",
+                    )
+                    self.edges.append(
+                        GraphEdge(id=self._eid(), source=end, target=merge_node.id, kind=EdgeKind.next)
+                    )
+                    self.edges.append(
+                        GraphEdge(
+                            id=self._eid(),
+                            source=fork.id,
+                            target=merge_node.id,
+                            kind=EdgeKind.on_false,
+                            label="skip",
+                        )
+                    )
+                    cur = merge_node.id
+                else:
+                    cur = self._expand_task_file(cur, dname, path_raw, play_collections, source_file)
                 continue
             if "role" in item or ("roles" not in item and self._looks_like_role_task(item)):
                 # role as task
@@ -387,6 +417,50 @@ class _GraphBuilder:
                 self.edges.append(GraphEdge(id=self._eid(), source=cur, target=tn.id, kind=EdgeKind.next))
                 cur = tn.id
         return cur
+
+    def _expand_task_file(
+        self,
+        cur: str,
+        directive: str,
+        path_raw: Any,
+        play_collections: list[str],
+        source_file: str,
+        *,
+        first_edge_kind: EdgeKind = EdgeKind.next,
+        first_edge_label: str | None = None,
+    ) -> str:
+        path = _literal_import_path(path_raw)
+        inc = GraphNode(
+            id=self._nid("include"),
+            kind=NodeKind.Include,
+            label=f"{directive}: {path or path_raw}",
+            data={directive: path_raw, "path": path},
+        )
+        self.nodes.append(inc)
+        self.edges.append(
+            GraphEdge(
+                id=self._eid(),
+                source=cur,
+                target=inc.id,
+                kind=first_edge_kind,
+                label=first_edge_label,
+            )
+        )
+        if path:
+            resolved = self._resolve_task_file_path(path, source_file)
+            if resolved and resolved.is_file():
+                rel = self._rel_from_any_root(resolved)
+                inc.data["tasks_file"] = rel
+                nested = load_yaml(resolved)
+                nlist = nested if isinstance(nested, list) else []
+                return self._walk_tasks(nlist, inc.id, play_collections, rel)
+            self.on_warning(f"{directive} file not found: {path}")
+            return inc.id
+        if directive == "include_tasks":
+            self.on_warning("include_tasks may be dynamic; graph incomplete")
+        else:
+            self.on_warning("import_tasks uses templated path")
+        return inc.id
 
     def _looks_like_role_task(self, item: dict[str, Any]) -> bool:
         # role as dict without 'role' key but with role parameters - skip for MVP

@@ -1,3 +1,4 @@
+import type { PathViewMode } from "../graph/activePath";
 import type { BranchChoice, ForkEval, RouteGraph } from "../types/routeGraph";
 
 const REPO_KEY = "ansible-route-tree.repo.v1";
@@ -19,6 +20,7 @@ export type SavedRouteSnapshot = {
   playbookPath: string;
   graph: RouteGraph;
   branchChoices: Record<string, BranchChoice>;
+  pathViewMode?: PathViewMode;
   envJson: string;
   extraJson: string;
   forkHints: ForkEval[] | null;
@@ -76,6 +78,7 @@ export function listSavedRouteSnapshots(): SavedRouteSnapshot[] {
         s.branchChoices && typeof s.branchChoices === "object" && !Array.isArray(s.branchChoices)
           ? (s.branchChoices as Record<string, BranchChoice>)
           : {},
+      pathViewMode: s.pathViewMode === "active" ? "active" : "all",
       envJson: typeof s.envJson === "string" ? s.envJson : "{}",
       extraJson: typeof s.extraJson === "string" ? s.extraJson : "{}",
       forkHints: Array.isArray(s.forkHints) ? (s.forkHints as ForkEval[]) : null,
@@ -95,6 +98,7 @@ export type NewRouteSnapshotInput = {
   playbookPath: string;
   graph: RouteGraph;
   branchChoices: Record<string, BranchChoice>;
+  pathViewMode: PathViewMode;
   envJson: string;
   extraJson: string;
   forkHints: ForkEval[] | null;

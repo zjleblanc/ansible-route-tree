@@ -1,17 +1,38 @@
 import { Position, type Edge, type Node } from "@xyflow/react";
 import type { BranchChoice, RouteGraph } from "../types/routeGraph";
-import { NODE_DIM, PRIMARY_ACCENT } from "./constants";
+import { INACTIVE_EDGE_DASH, INACTIVE_EDGE_STROKE, NODE_DIM, PRIMARY_ACCENT } from "./constants";
+import {
+  activeEdgeIds,
+  activeNodeIds,
+  filterGraphByActiveNodes,
+  type PathViewMode,
+} from "./activePath";
+import { collapseSyntheticNodes } from "./collapseSyntheticNodes";
 import { layoutNodes } from "./layoutNodes";
 import { nodeChromeForKind } from "./nodeChrome";
 import { nodeMetadataSubtitle } from "./nodeMetadata";
 
+export type BuildFlowOptions = {
+  pathViewMode: PathViewMode;
+  branchChoices: Record<string, BranchChoice>;
+  setBranchChoice: (id: string, k: BranchChoice) => void;
+};
+
 export function buildFlowElements(
   g: RouteGraph,
-  branchChoices: Record<string, BranchChoice>,
-  setBranchChoice: (id: string, k: BranchChoice) => void,
+  { pathViewMode, branchChoices, setBranchChoice }: BuildFlowOptions,
 ): { nodes: Node[]; edges: Edge[] } {
-  const pos = layoutNodes(g);
-  const nodes: Node[] = g.nodes.map((n) => {
+  const collapsed = collapseSyntheticNodes(g);
+  const choices = branchChoices;
+
+  const activeNodes = activeNodeIds(collapsed, choices);
+  const activeEdges = activeEdgeIds(collapsed, choices);
+
+  const display =
+    pathViewMode === "active" ? filterGraphByActiveNodes(collapsed, activeNodes) : collapsed;
+
+  const pos = layoutNodes(display);
+  const nodes: Node[] = display.nodes.map((n) => {
     const chrome = nodeChromeForKind(n.kind);
     const base = {
       id: n.id,
@@ -25,8 +46,9 @@ export function buildFlowElements(
         outlineColor: chrome.outline,
         minimapFill: chrome.minimap,
         whenExpr: n.kind === "Fork" ? n.data.when : undefined,
-        activeBranch: branchChoices[n.id] || "on_true",
+        activeBranch: choices[n.id] || "on_true",
         onPick: (k: string) => setBranchChoice(n.id, k as BranchChoice),
+        pathViewMode,
       },
     };
     if (n.kind === "Fork") {
@@ -47,25 +69,26 @@ export function buildFlowElements(
     };
   });
 
-  const edges: Edge[] = g.edges.map((e) => {
-    const isForkOut = e.kind === "on_true" || e.kind === "on_false";
-    const forkId = isForkOut ? e.source : null;
-    const chosen = forkId ? branchChoices[forkId] || "on_true" : null;
-    const inactive = isForkOut && chosen && e.kind !== chosen;
-    return {
-      id: e.id,
-      type: "straight",
-      source: e.source,
-      target: e.target,
-      animated: !inactive,
-      style: {
-        stroke: inactive ? "#c7c7c7" : PRIMARY_ACCENT,
-        strokeWidth: inactive ? 1 : 2,
-        opacity: inactive ? 0.35 : 1,
-      },
-      sourceHandle: e.kind === "on_true" || e.kind === "on_false" ? e.kind : undefined,
-    };
-  });
+  const edges: Edge[] = display.edges
+    .filter((e) => pathViewMode === "all" || activeEdges.has(e.id))
+    .map((e) => {
+      const inactive = pathViewMode === "all" && !activeEdges.has(e.id);
+      return {
+        id: e.id,
+        type: "straight",
+        source: e.source,
+        target: e.target,
+        animated: !inactive,
+        style: inactive
+          ? {
+              stroke: INACTIVE_EDGE_STROKE,
+              strokeWidth: 2,
+              strokeDasharray: INACTIVE_EDGE_DASH,
+            }
+          : { stroke: PRIMARY_ACCENT, strokeWidth: 2 },
+        sourceHandle: e.kind === "on_true" || e.kind === "on_false" ? e.kind : undefined,
+      };
+    });
 
   return { nodes, edges };
 }

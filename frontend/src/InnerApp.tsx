@@ -24,6 +24,8 @@ import { RepoFormCard } from "./components/RepoFormCard";
 import { RouteGraphPanel } from "./components/RouteGraphPanel";
 import { SavedSessionsCard } from "./components/SavedSessionsCard";
 import { SimulationCard } from "./components/SimulationCard";
+import { branchChoicesFromForkHints } from "./graph/activePath";
+import type { PathViewMode } from "./graph/activePath";
 import { buildFlowElements } from "./graph/flowElements";
 import type { BranchChoice, ForkEval, GraphNode, PlaybookInfo, RouteGraph } from "./types/routeGraph";
 
@@ -55,6 +57,7 @@ export function InnerApp() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [selected, setSelected] = useState<GraphNode | null>(null);
   const [branchChoices, setBranchChoices] = useState<Record<string, BranchChoice>>({});
+  const [pathViewMode, setPathViewMode] = useState<PathViewMode>("all");
   const [envJson, setEnvJson] = useState("{}");
   const [extraJson, setExtraJson] = useState("{}");
   const [forkHints, setForkHints] = useState<ForkEval[] | null>(null);
@@ -108,8 +111,8 @@ export function InnerApp() {
 
   const { nodes, edges } = useMemo(() => {
     if (!graph) return { nodes: [] as Node[], edges: [] as Edge[] };
-    return buildFlowElements(graph, branchChoices, setBranchChoice);
-  }, [graph, branchChoices, setBranchChoice]);
+    return buildFlowElements(graph, { pathViewMode, branchChoices, setBranchChoice });
+  }, [graph, pathViewMode, branchChoices, setBranchChoice]);
 
   const formLoadingMessage = useMemo(() => {
     switch (loadingPhase) {
@@ -156,6 +159,7 @@ export function InnerApp() {
       const g = await fetchRouteGraph(sessionId, playbook);
       setGraph(g);
       setBranchChoices({});
+      setPathViewMode("all");
     } catch (e) {
       pushAlert(String(e));
     } finally {
@@ -177,6 +181,8 @@ export function InnerApp() {
       }
       const data = await simulateRouteGraph(sessionId, playbook, env, extra);
       setForkHints(data.forks);
+      setBranchChoices((prev) => branchChoicesFromForkHints(prev, data.forks));
+      setPathViewMode("active");
     } catch (e) {
       pushAlert(String(e));
     } finally {
@@ -203,6 +209,7 @@ export function InnerApp() {
       playbookPath: playbook,
       graph,
       branchChoices,
+      pathViewMode,
       envJson,
       extraJson,
       forkHints,
@@ -217,6 +224,7 @@ export function InnerApp() {
     gitRef,
     playbook,
     branchChoices,
+    pathViewMode,
     envJson,
     extraJson,
     forkHints,
@@ -232,6 +240,7 @@ export function InnerApp() {
     setGraph(snap.graph);
     setPlaybook(snap.playbookPath);
     setBranchChoices({ ...snap.branchChoices });
+    setPathViewMode(snap.pathViewMode ?? "all");
     setEnvJson(snap.envJson);
     setExtraJson(snap.extraJson);
     setForkHints(snap.forkHints);
@@ -324,6 +333,8 @@ export function InnerApp() {
               playbook={playbook}
               forkHints={forkHints}
               graph={graph}
+              pathViewMode={pathViewMode}
+              setPathViewMode={setPathViewMode}
               onEvaluateForks={runSimulate}
             />
           </div>

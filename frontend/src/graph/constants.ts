@@ -10,6 +10,9 @@ export const NODE_DIM = { fork: { width: 260, height: 168 }, art: { width: 200, 
 
 /** Active edge / primary accent for React Flow (matches app primary teal). */
 export const PRIMARY_ACCENT = "#37a3a3";
+/** Inactive branch edges in “show all paths” (grey, dashed, not animated). */
+export const INACTIVE_EDGE_STROKE = "#c7c7c7";
+export const INACTIVE_EDGE_DASH = "7 5";
 
 /** Initial viewport when a route graph loads: playbook node anchored toward the top-left. */
 export const GRAPH_ROOT_FOCUS = {

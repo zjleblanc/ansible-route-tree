@@ -1,0 +1,4 @@
+---
+- name: Resize volume on Windows
+  ansible.builtin.debug:
+    msg: resize windows

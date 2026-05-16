@@ -9,7 +9,7 @@ import pytest
 from ansible_route_tree.discovery.playbooks import discover_playbooks
 from ansible_route_tree.ansible.graph_builder import build_route_graph
 from ansible_route_tree.simulate import simulate_graph
-from ansible_route_tree.schemas import RouteGraph, SimulateRequest, NodeKind
+from ansible_route_tree.schemas import EdgeKind, RouteGraph, SimulateRequest, NodeKind
 
 FIXTURES = Path(__file__).parent / "fixtures"
 REPOS = FIXTURES / "repos"
@@ -82,6 +82,47 @@ def test_simulate_fork_boolean():
     cond = [f for f in forks if f.when_expression and "use_branch" in f.when_expression]
     assert cond
     assert cond[0].result is True
+
+
+def test_graph_include_tasks_fqcn_expands():
+    root = REPOS / "with_includes"
+    g, _ = build_route_graph(root, "playbooks/aws/add_disk_space.yml")
+    task_labels = [n.label for n in g.nodes if n.kind == NodeKind.Task]
+    assert "Get volume info" in task_labels
+    assert "Resize volume" in task_labels
+    assert "Capture df results" in task_labels
+    assert "Resize volume on Windows" in task_labels
+    includes = [n for n in g.nodes if n.kind == NodeKind.Include]
+    assert any(n.data.get("tasks_file") == "playbooks/aws/tasks/resize_vol_rhel.yml" for n in includes)
+    include_ids = {n.id for n in includes}
+    assert any(
+        e.kind == EdgeKind.next
+        and e.source in include_ids
+        and any(t.kind == NodeKind.Task for t in g.nodes if t.id == e.target)
+        for e in g.edges
+    )
+    assert not any(
+        n.kind == NodeKind.TasksFile and "resize_vol_rhel" in n.label for n in g.nodes
+    )
+    assert not any(n.kind == NodeKind.Unknown and "include_tasks" in n.label for n in g.nodes)
+    _validate(g)
+
+
+def test_graph_nested_import_and_include_chain():
+    root = REPOS / "with_includes"
+    g, _ = build_route_graph(root, "playbooks/aws/nested_chain.yml")
+    task_labels = [n.label for n in g.nodes if n.kind == NodeKind.Task]
+    assert "Outer include step" in task_labels
+    assert "Nested leaf task" in task_labels
+    _validate(g)
+
+
+def test_graph_merge_nodes_marked_synthetic():
+    root = REPOS / "with_includes"
+    g, _ = build_route_graph(root, "playbooks/aws/add_disk_space.yml")
+    merges = [n for n in g.nodes if n.label == "merge"]
+    assert merges
+    assert all(n.kind == NodeKind.Unknown and n.data.get("synthetic") for n in merges)
 
 
 def test_build_full_route_graph_skips_galaxy(monkeypatch, tmp_path):

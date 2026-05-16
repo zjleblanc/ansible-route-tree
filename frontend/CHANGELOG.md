@@ -164,3 +164,29 @@ Also in `src/graph/constants.ts`:
 | `src/components/SavedSessionsCard.tsx` | Icon-only load/delete/save controls |
 | `src/InnerApp.tsx` | Passes `loadingPhase` into `RepoFormCard` |
 | `src/index.css` | `art-repo-actions`, `art-repo-actions-notes`, `art-repo-hint` |
+
+---
+
+## 2026-05-16 — Include expansion and fork path visualization
+
+**See also**: [Backend changelog — same feature](../backend/CHANGELOG.md#2026-05-16--include-expansion-and-fork-path-visualization)
+
+**Changes**
+
+- **Synthetic merge nodes** — `collapseSyntheticNodes.ts` removes display-only join nodes after `when` forks and rewires edges; the API graph is unchanged for simulation.
+- **Route view modes** — Simulation panel radios: **Show all paths** (every branch visible) and **Active path only** (nodes and edges on the selected route only). **Evaluate forks** applies simulation results to fork toggles and switches to active path mode.
+- **Inactive branch styling** — In show-all mode, edges off the selected route use grey dashed strokes (`INACTIVE_EDGE_STROKE`, not animated), including the full downstream branch via `activeEdgeIds()`. Active path mode omits non-selected fork connectors entirely.
+- **Include subtitles** — Include nodes show the expanded tasks file path from `data.tasks_file` in the node subtitle.
+
+**Related files**
+
+| File | Role |
+|------|------|
+| `src/graph/collapseSyntheticNodes.ts` | Hide synthetic merge nodes in the display graph |
+| `src/graph/activePath.ts` | Active node/edge sets, path view mode types |
+| `src/graph/flowElements.ts` | Path filtering, edge visibility and styling |
+| `src/graph/constants.ts` | `INACTIVE_EDGE_STROKE`, `INACTIVE_EDGE_DASH` |
+| `src/components/SimulationCard.tsx` | Route view radios |
+| `src/InnerApp.tsx` | `pathViewMode`, simulate → branch choices |
+| `src/lib/browserPersistence.ts` | Persist `pathViewMode` in saved snapshots |
+| `src/graph/nodeMetadata.ts` | Include `tasks_file` subtitle |

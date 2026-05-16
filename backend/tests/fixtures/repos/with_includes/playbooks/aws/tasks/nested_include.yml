@@ -1,0 +1,7 @@
+---
+- name: Outer include step
+  ansible.builtin.debug:
+    msg: outer
+
+- name: Pull nested tasks
+  ansible.builtin.include_tasks: nested_leaf.yml

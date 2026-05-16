@@ -1,0 +1,4 @@
+---
+- name: Capture df results
+  ansible.builtin.debug:
+    msg: df captured

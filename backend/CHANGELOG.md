@@ -75,3 +75,24 @@ Sessions store the cloned repo path and playbook list in memory (`jobs/store.py`
 | `tests/fixtures/graph_schema.json` | Schema for graph JSON validation |
 | `tests/test_route_tree.py` | Unit assertions on metadata |
 | `tests/test_api.py` | API response assertions on metadata |
+
+---
+
+## 2026-05-16 — Include expansion and fork path visualization
+
+**See also**: [Frontend changelog — same feature](../frontend/CHANGELOG.md#2026-05-16--include-expansion-and-fork-path-visualization)
+
+**Changes**
+
+- **`include_tasks` expansion** — Static `include_tasks` and `import_tasks` (short or FQCN module keys) now expand like `import_tasks`: `Include` node, then nested tasks chained with `next` edges. Included file path is stored on the Include node as `data.tasks_file` (no separate `TasksFile` hop for task-file includes).
+- **Playbook-relative paths** — `_resolve_task_file_path()` resolves includes relative to the YAML file that references them, then falls back to the repo root.
+- **`when` on includes** — Conditional includes emit fork/merge structure; merge nodes remain in the API graph with `data.synthetic: true` for join semantics.
+- **Tests** — Fixture repo `tests/fixtures/repos/with_includes/` and tests for FQCN includes, nested import/include chains, and synthetic merge markers.
+
+**Related files**
+
+| File | Role |
+|------|------|
+| `ansible_route_tree/ansible/graph_builder.py` | `_task_file_directive`, `_expand_task_file`, path resolution |
+| `tests/fixtures/repos/with_includes/` | Playbook and tasks include fixtures |
+| `tests/test_route_tree.py` | Include expansion and merge assertions |

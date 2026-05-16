@@ -1,0 +1,4 @@
+---
+- name: Nested leaf task
+  ansible.builtin.debug:
+    msg: nested leaf
