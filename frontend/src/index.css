@@ -76,6 +76,27 @@ body {
   flex-direction: column;
 }
 
+.art-config-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 16px;
+  align-items: start;
+}
+
+@media (min-width: 992px) {
+  .art-config-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .art-config-grid > :only-child {
+    grid-column: 1 / -1;
+  }
+}
+
+.art-config-grid .pf-v6-c-card {
+  height: 100%;
+}
+
 .art-main-grid {
   flex: 0 1 auto;
   align-self: flex-start;

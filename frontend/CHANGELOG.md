@@ -41,6 +41,24 @@ The frontend is a **Vite + React 18** single-page app that visualizes Ansible pl
 
 ---
 
+## 2026-05-16 — Configuration cards: titles and side-by-side layout
+
+**Changes**
+
+- **Connect to repository** — `RepoFormCard` uses a PatternFly `CardTitle` (“Connect to repository”), matching the “Saved route trees” heading on `SavedSessionsCard`.
+- **Responsive config row** — `InnerApp.tsx` wraps both cards in `art-config-grid`. Below 992px they stack with a 16px gap; at `lg` and up they sit in two equal columns. When only one card is visible, it spans the full row.
+
+**Related files**
+
+| File | Role |
+|------|------|
+| `src/components/RepoFormCard.tsx` | Repository form card title |
+| `src/components/SavedSessionsCard.tsx` | Saved trees card (spacing via grid gap) |
+| `src/InnerApp.tsx` | `art-config-grid` wrapper |
+| `src/index.css` | `art-config-grid` responsive grid |
+
+---
+
 ## 2026-05-16 — Simulation card layout and matched graph height
 
 **Changes**

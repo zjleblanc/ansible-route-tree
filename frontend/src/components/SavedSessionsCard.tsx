@@ -40,7 +40,7 @@ export function SavedSessionsCard({
   if (!hasSaved && !hasGraph) return null;
 
   return (
-    <Card style={{ marginTop: 16 }}>
+    <Card>
       <CardTitle>Saved route trees</CardTitle>
       <CardBody>
         {hasSaved && (

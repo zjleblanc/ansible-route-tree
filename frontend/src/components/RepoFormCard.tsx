@@ -2,6 +2,7 @@ import {
   Button,
   Card,
   CardBody,
+  CardTitle,
   Form,
   FormGroup,
   FormSelect,
@@ -56,6 +57,7 @@ export function RepoFormCard({
 }: RepoFormCardProps) {
   return (
     <Card>
+      <CardTitle>Connect to repository</CardTitle>
       <CardBody>
         <Form>
           <FormGroup label="Git URL" fieldId="git-url" isRequired>

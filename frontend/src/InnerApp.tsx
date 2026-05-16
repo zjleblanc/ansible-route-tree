@@ -267,35 +267,37 @@ export function InnerApp() {
           ))}
         </AlertGroup>
 
-        <RepoFormCard
-          gitUrl={gitUrl}
-          setGitUrl={setGitUrl}
-          gitRef={gitRef}
-          setGitRef={setGitRef}
-          username={username}
-          setUsername={setUsername}
-          password={password}
-          setPassword={setPassword}
-          playbooks={playbooks}
-          playbook={playbook}
-          setPlaybook={setPlaybook}
-          loading={loading}
-          formLoadingMessage={formLoadingMessage}
-          sessionId={sessionId}
-          onAnalyze={analyze}
-          onLoadGraph={loadGraph}
-        />
-        <SavedSessionsCard
-          savedSessions={savedSessions}
-          selectedSnapshotId={selectedSnapshotId}
-          setSelectedSnapshotId={setSelectedSnapshotId}
-          hasGraph={graph !== null}
-          saveName={saveName}
-          setSaveName={setSaveName}
-          onSaveCurrent={handleSaveCurrentSnapshot}
-          onLoadSelected={handleLoadSelectedSnapshot}
-          onDeleteSelected={handleDeleteSelectedSnapshot}
-        />
+        <div className="art-config-grid">
+          <RepoFormCard
+            gitUrl={gitUrl}
+            setGitUrl={setGitUrl}
+            gitRef={gitRef}
+            setGitRef={setGitRef}
+            username={username}
+            setUsername={setUsername}
+            password={password}
+            setPassword={setPassword}
+            playbooks={playbooks}
+            playbook={playbook}
+            setPlaybook={setPlaybook}
+            loading={loading}
+            formLoadingMessage={formLoadingMessage}
+            sessionId={sessionId}
+            onAnalyze={analyze}
+            onLoadGraph={loadGraph}
+          />
+          <SavedSessionsCard
+            savedSessions={savedSessions}
+            selectedSnapshotId={selectedSnapshotId}
+            setSelectedSnapshotId={setSelectedSnapshotId}
+            hasGraph={graph !== null}
+            saveName={saveName}
+            setSaveName={setSaveName}
+            onSaveCurrent={handleSaveCurrentSnapshot}
+            onLoadSelected={handleLoadSelectedSnapshot}
+            onDeleteSelected={handleDeleteSelectedSnapshot}
+          />
+        </div>
       </PageSection>
 
       <PageSection isFilled isWidthLimited={false} className="art-app-section-grow">
