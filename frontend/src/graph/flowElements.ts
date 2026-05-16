@@ -3,6 +3,7 @@ import type { BranchChoice, RouteGraph } from "../types/routeGraph";
 import { NODE_DIM, PRIMARY_ACCENT } from "./constants";
 import { layoutNodes } from "./layoutNodes";
 import { nodeChromeForKind } from "./nodeChrome";
+import { nodeMetadataSubtitle } from "./nodeMetadata";
 
 export function buildFlowElements(
   g: RouteGraph,
@@ -17,8 +18,10 @@ export function buildFlowElements(
       position: pos.get(n.id) || { x: 0, y: 0 },
       data: {
         label: `${n.kind}: ${n.label}`,
+        subtitle: nodeMetadataSubtitle(n),
         kind: n.kind,
         raw: n.data,
+        metadata: n.metadata ?? {},
         outlineColor: chrome.outline,
         minimapFill: chrome.minimap,
         whenExpr: n.kind === "Fork" ? n.data.when : undefined,

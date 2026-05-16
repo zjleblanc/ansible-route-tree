@@ -26,6 +26,9 @@ If a change spans API + UI, touch the smallest set of files above rather than co
 
 # Changelog ([frontend/CHANGELOG.md](../../frontend/CHANGELOG.md))
 
+Follow the repo-wide rules in **[`AGENTS.md`](../../AGENTS.md#changelog)** (when to write, single-side vs both changelogs, cross-links).
+
 - The **Baseline** section describes the frontend as-shipped; do not duplicate it in entries.
 - **Add a new dated section only when the user explicitly asks** to update the changelog. Do not add entries proactively or maintain an “Unreleased” section.
-- Entry format: `## YYYY-MM-DD — Short title`, then changes, tuning notes, and related files as needed.
+- If the same feature touched **both** `frontend/` and `backend/`, add a matching dated section to [backend/CHANGELOG.md](../../backend/CHANGELOG.md) and put **See also** links between the two entries (same title; each entry documents its own side only).
+- Entry format: `## YYYY-MM-DD — Short title`, then **Changes**, optional tuning notes, and a **Related files** table as needed.

@@ -14,7 +14,8 @@
           "id": { "type": "string" },
           "kind": { "type": "string" },
           "label": { "type": "string" },
-          "data": { "type": "object" }
+          "data": { "type": "object" },
+          "metadata": { "type": "object" }
         }
       }
     },

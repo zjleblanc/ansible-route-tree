@@ -18,3 +18,5 @@ With [uv](https://github.com/astral-sh/uv): `uv sync && uv run uvicorn ansible_r
 ```bash
 uv run pytest
 ```
+
+**Changelog**: [CHANGELOG.md](CHANGELOG.md) — baseline description of the API and notes on graph/analysis behavior. Cross-stack features: document in both changelogs with links; see [AGENTS.md](../AGENTS.md#changelog).

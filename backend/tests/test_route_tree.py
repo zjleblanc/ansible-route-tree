@@ -59,6 +59,10 @@ def test_graph_simple_fork():
     assert NodeKind.Playbook in kinds
     assert NodeKind.Fork in kinds
     assert not w or isinstance(w, list)
+    play = next(n for n in g.nodes if n.kind == NodeKind.Play)
+    assert play.metadata.get("hosts") == "localhost"
+    task = next(n for n in g.nodes if n.kind == NodeKind.Task and n.label == "Always runs")
+    assert task.metadata.get("module") == "ansible.builtin.debug"
     _validate(g)
 
 

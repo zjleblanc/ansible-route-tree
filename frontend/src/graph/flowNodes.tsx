@@ -84,7 +84,23 @@ export function ArtDefault({ data }: NodeProps) {
       }}
     >
       <Handle type="target" position={Position.Left} style={handleCenter} />
-      <small style={{ flex: 1, lineHeight: 1.3 }}>{String(data.label)}</small>
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <small style={{ display: "block", lineHeight: 1.3 }}>{String(data.label)}</small>
+        {data.subtitle ? (
+          <small
+            style={{
+              display: "block",
+              marginTop: 4,
+              fontSize: 10,
+              lineHeight: 1.25,
+              color: "#4d4d4d",
+              wordBreak: "break-word",
+            }}
+          >
+            {String(data.subtitle)}
+          </small>
+        ) : null}
+      </div>
       <Handle type="source" position={Position.Right} style={handleCenter} />
     </div>
   );

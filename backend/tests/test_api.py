@@ -37,6 +37,10 @@ def test_analyze_and_graph(monkeypatch: pytest.MonkeyPatch, client: TestClient, 
     assert gr.status_code == 200, gr.text
     data = gr.json()
     assert any(n["kind"] == "Fork" for n in data["nodes"])
+    play = next(n for n in data["nodes"] if n["kind"] == "Play")
+    assert play["metadata"]["hosts"] == "localhost"
+    task = next(n for n in data["nodes"] if n["kind"] == "Task" and n["label"] == "Always runs")
+    assert task["metadata"]["module"] == "ansible.builtin.debug"
 
     sim = client.post(
         f"/sessions/{sid}/simulate",

@@ -41,6 +41,30 @@ The frontend is a **Vite + React 18** single-page app that visualizes Ansible pl
 
 ---
 
+## 2026-05-16 — Node metadata for plays and tasks
+
+**See also**: [Backend changelog — same feature](../backend/CHANGELOG.md#2026-05-16--node-metadata-for-plays-and-tasks)
+
+**Changes**
+
+- **`GraphNode.metadata`** — Types and graph mapping consume the new optional field from `GET /sessions/:id/graph`. Play nodes expose `metadata.hosts`; task nodes expose `metadata.module` (resolved FQCN when the API provides it).
+- **Graph subtitles** — `nodeMetadata.ts` formats metadata into a one-line subtitle (`hosts: …` for plays, module name for tasks). `flowElements.ts` passes `subtitle` into React Flow node data; `ArtDefault` in `flowNodes.tsx` renders it under the kind/label.
+- **Detail drawer** — `NodeDetailDrawer.tsx` shows a dedicated metadata JSON block above the full `data` payload when metadata is non-empty.
+
+Saved browser snapshots from before this API change will not include `metadata` until the graph is loaded again from the server.
+
+**Related files**
+
+| File | Role |
+|------|------|
+| `src/types/routeGraph.ts` | `metadata` on `GraphNode` |
+| `src/graph/nodeMetadata.ts` | Subtitle formatting from metadata |
+| `src/graph/flowElements.ts` | Passes `subtitle` and `metadata` into node data |
+| `src/graph/flowNodes.tsx` | Subtitle under default node label |
+| `src/components/NodeDetailDrawer.tsx` | Metadata section in drawer |
+
+---
+
 ## 2026-05-16 — Configuration cards: titles and side-by-side layout
 
 **Changes**

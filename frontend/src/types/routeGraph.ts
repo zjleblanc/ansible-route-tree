@@ -7,6 +7,7 @@ export type GraphNode = {
   kind: string;
   label: string;
   data: Record<string, unknown>;
+  metadata?: Record<string, unknown>;
 };
 
 export type GraphEdge = {

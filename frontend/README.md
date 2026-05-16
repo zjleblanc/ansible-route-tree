@@ -11,7 +11,7 @@ Cursor loads **[`.cursor/rules/frontend-architecture-and-brand.mdc`](../.cursor/
 
 Repo-level pointers: **[`AGENTS.md`](../AGENTS.md)**.
 
-**Changelog**: [CHANGELOG.md](CHANGELOG.md) — baseline description of the UI and notes on graph/viewport behavior.
+**Changelog**: [CHANGELOG.md](CHANGELOG.md) — baseline description of the UI and notes on graph/viewport behavior. Cross-stack features: document in both changelogs with links; see [AGENTS.md](../AGENTS.md#changelog).
 
 ## Run locally
 

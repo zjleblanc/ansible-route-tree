@@ -1,0 +1,77 @@
+# Backend changelog
+
+All notable API and analysis changes for the Ansible Route Tree backend are documented here. For setup and tests, see [README.md](README.md).
+
+**Entries**: Add a new dated section only when the user asks. Do not maintain an “Unreleased” section or pre-write future entries.
+
+## Baseline
+
+The backend is a **FastAPI** service that clones Ansible Git repositories into a workspace, discovers playbooks, and returns a static **route graph** (nodes and edges) for a chosen playbook. It also evaluates `when` expressions on fork nodes for a lightweight simulation pass.
+
+**Stack**
+
+- **FastAPI** + **Pydantic v2** for HTTP models and validation.
+- **ruamel.yaml** for playbook YAML parsing (`ansible/parse.py`).
+- **GitPython** for repository clone (`ingest/git_clone.py`).
+- **jsonschema** — route graph JSON is validated in tests against `tests/fixtures/graph_schema.json`.
+
+**HTTP API**
+
+| Method | Path | Purpose |
+|--------|------|---------|
+| `GET` | `/health` | Liveness check |
+| `POST` | `/sessions/analyze` | Clone repo, discover playbooks, create session |
+| `GET` | `/sessions/{id}/graph?playbook=…` | Build and return `RouteGraph` for one playbook |
+| `POST` | `/sessions/{id}/simulate` | Evaluate fork `when` clauses with `env` / `extra_vars` |
+
+Sessions store the cloned repo path and playbook list in memory (`jobs/store.py`). Workspace root is configured via `ART_WORKSPACE_ROOT` (`config.py`).
+
+**Route graph model**
+
+- **`RouteGraph`** (`schemas.py`): `schema_version`, `playbook_path`, `nodes`, `edges`, `warnings`, `collections`.
+- **`GraphNode`**: `id`, `kind` (`NodeKind` enum), `label`, `data` (kind-specific payload from the builder).
+- **`GraphEdge`**: `source`, `target`, `kind` (`next`, `on_true`, `on_false`, `rescue`, `always`, `included_from`), optional `label`.
+- Graph construction walks playbook YAML in execution order: plays, roles, tasks, blocks, imports, and conditional forks (`ansible/graph_builder.py`). Module FQCNs are collected for a `collections` manifest; Galaxy resolution is optional via `services/galaxy_resolve.py`.
+
+**Code organization**
+
+| Area | Location |
+|------|----------|
+| App entry, routes | `ansible_route_tree/main.py` |
+| Request/response models | `ansible_route_tree/schemas.py` |
+| Graph build orchestration | `ansible_route_tree/services/analysis.py` |
+| YAML → graph | `ansible_route_tree/ansible/graph_builder.py` |
+| FQCN / module keys | `ansible_route_tree/ansible/fqcn.py` |
+| Playbook discovery | `ansible_route_tree/discovery/playbooks.py` |
+| Fork simulation | `ansible_route_tree/simulate.py` |
+| Tests | `backend/tests/` |
+
+**Graph behavior (baseline)**
+
+- Only plays with a `hosts` key are emitted as `Play` nodes; `import_playbook` and preamble entries are separate kinds.
+- Tasks record module key and resolved FQCN in `data`; templated `import_tasks` / `include_tasks` paths produce warnings when not statically known.
+- Role tasks are expanded from `roles/<name>/tasks/main.yml` when present on disk.
+
+---
+
+## 2026-05-16 — Node metadata for plays and tasks
+
+**See also**: [Frontend changelog — same feature](../frontend/CHANGELOG.md#2026-05-16--node-metadata-for-plays-and-tasks)
+
+**Changes**
+
+- **`GraphNode.metadata`** — New optional field on each node (defaults to `{}`). Structured, display-oriented fields are kept separate from the full `data` blob.
+- **Play nodes** — `metadata.hosts` is set to the raw Ansible `hosts` value from the play dict (string, list, or mapping).
+- **Task nodes** — `metadata.module` is the resolved FQCN when available (e.g. `ansible.builtin.debug`), otherwise the YAML module key.
+- **JSON schema** — `tests/fixtures/graph_schema.json` allows an optional `metadata` object on graph nodes.
+- **Tests** — `test_graph_simple_fork` and `test_analyze_and_graph` assert play hosts and task module metadata on the simple fixture.
+
+**Related files**
+
+| File | Role |
+|------|------|
+| `ansible_route_tree/schemas.py` | `GraphNode.metadata` field |
+| `ansible_route_tree/ansible/graph_builder.py` | `_play_metadata`, `_task_metadata`, population on Play/Task nodes |
+| `tests/fixtures/graph_schema.json` | Schema for graph JSON validation |
+| `tests/test_route_tree.py` | Unit assertions on metadata |
+| `tests/test_api.py` | API response assertions on metadata |

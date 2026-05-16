@@ -36,6 +36,20 @@ def _literal_import_path(val: Any) -> str | None:
     return None
 
 
+def _play_metadata(play: dict[str, Any]) -> dict[str, Any]:
+    hosts = play.get("hosts")
+    if hosts is None:
+        return {}
+    return {"hosts": hosts}
+
+
+def _task_metadata(module_key: str | None, fqcn: str | None) -> dict[str, Any]:
+    module = fqcn or module_key
+    if not module:
+        return {}
+    return {"module": module}
+
+
 class _GraphBuilder:
     def __init__(
         self,
@@ -143,6 +157,7 @@ class _GraphBuilder:
                     "name": play.get("name"),
                     "file": self.playbook_path,
                 },
+                metadata=_play_metadata(play),
             )
             self.nodes.append(play_node)
             self.edges.append(GraphEdge(id=self._eid(), source=last_id, target=play_node.id, kind=EdgeKind.next))
@@ -346,6 +361,7 @@ class _GraphBuilder:
                         "fqcn": fq,
                         "task": {k: item[k] for k in list(item)[:30]},
                     },
+                    metadata=_task_metadata(mk, fq),
                 )
                 self.nodes.append(tn)
                 self.edges.append(GraphEdge(id=self._eid(), source=fork.id, target=tn.id, kind=EdgeKind.on_true, label="run"))
@@ -365,6 +381,7 @@ class _GraphBuilder:
                         "fqcn": fq,
                         "task": {k: item[k] for k in list(item)[:30]},
                     },
+                    metadata=_task_metadata(mk, fq),
                 )
                 self.nodes.append(tn)
                 self.edges.append(GraphEdge(id=self._eid(), source=cur, target=tn.id, kind=EdgeKind.next))

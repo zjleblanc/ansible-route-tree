@@ -35,6 +35,7 @@ class GraphNode(BaseModel):
     kind: NodeKind
     label: str
     data: dict[str, Any] = Field(default_factory=dict)
+    metadata: dict[str, Any] = Field(default_factory=dict)
 
 
 class GraphEdge(BaseModel):
