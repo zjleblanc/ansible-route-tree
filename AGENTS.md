@@ -28,6 +28,8 @@ This repository has a small Python API under `backend/` and a React UI under `fr
 
 **Entry shape**: `## YYYY-MM-DD — Title`, then **Changes** (bullets), optional tuning notes, and a **Related files** table when helpful. Do not rewrite the **Baseline** section.
 
+**Order**: Keep dated sections in **reverse chronological** order (newest first). **Baseline** stays at the top and is never reordered. When adding an entry, insert it immediately below the `---` after **Baseline**—above all older dated sections. If several entries share the same date, put the new one above the others for that date unless the user says otherwise.
+
 ## Frontend (`frontend/`)
 
 When editing anything under `frontend/`, follow the project Cursor rule (architecture + Red Hat / PatternFly brand):

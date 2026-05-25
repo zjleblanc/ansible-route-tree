@@ -4,6 +4,8 @@ All notable UI changes for the Ansible Route Tree frontend are documented here. 
 
 **Entries**: Add a new dated section only when the user asks. Do not maintain an “Unreleased” section or pre-write future entries.
 
+**Order**: Dated sections appear **newest first** (reverse chronological). When adding an entry, insert it **immediately below** the `---` after **Baseline** (or below the most recent dated section if Baseline is unchanged). Within the same date, place the new entry above other sections with that date unless the user specifies otherwise.
+
 ## Baseline
 
 The frontend is a **Vite + React 18** single-page app that visualizes Ansible playbook route trees returned by the backend session API.
@@ -41,62 +43,95 @@ The frontend is a **Vite + React 18** single-page app that visualizes Ansible pl
 
 ---
 
-## 2026-05-16 — Node metadata for plays and tasks
+## 2026-05-25 — Play and include scope frames
 
-**See also**: [Backend changelog — same feature](../backend/CHANGELOG.md#2026-05-16--node-metadata-for-plays-and-tasks)
+**See also**: [Backend changelog — same feature](../backend/CHANGELOG.md#2026-05-25--play-and-include-scope-frames)
 
 **Changes**
 
-- **`GraphNode.metadata`** — Types and graph mapping consume the new optional field from `GET /sessions/:id/graph`. Play nodes expose `metadata.hosts`; task nodes expose `metadata.module` (resolved FQCN when the API provides it).
-- **Graph subtitles** — `nodeMetadata.ts` formats metadata into a one-line subtitle (`hosts: …` for plays, module name for tasks). `flowElements.ts` passes `subtitle` into React Flow node data; `ArtDefault` in `flowNodes.tsx` renders it under the kind/label.
-- **Detail drawer** — `NodeDetailDrawer.tsx` shows a dedicated metadata JSON block above the full `data` payload when metadata is non-empty.
-
-Saved browser snapshots from before this API change will not include `metadata` until the graph is loaded again from the server.
+- **Scope group frames** — Play frames (purple) and include frames (red, lighter fill by nesting depth) wrap playbook scope; block/role frames keep the neutral dashed style. Chrome tokens live in `groupChrome.ts` and `index.css`.
+- **Nested includes** — Include frames nest deepest-first; parent frames grow to fit child frames and tasks. Nested include entry nodes (conditional or plain) sit inside the parent include frame; the include anchor itself is never inside its own frame.
+- **Conditional includes** — `collapseConditionalIncludes()` merges fork + include into one node (like conditional tasks). Skipped includes dim the whole include subtree (frames and tasks).
+- **Play columns** — Each play lays out as its own vertical column from a shared top Y, side-by-side horizontally. **Next play ↓** on play frames pans to the next column (`focusPlayViewport.ts`).
+- **Frame sizing** — Bounds are computed from relative child extents with extra bottom/right inset so the last task and nested frames stay inside the border.
 
 **Related files**
 
 | File | Role |
 |------|------|
-| `src/types/routeGraph.ts` | `metadata` on `GraphNode` |
-| `src/graph/nodeMetadata.ts` | Subtitle formatting from metadata |
-| `src/graph/flowElements.ts` | Passes `subtitle` and `metadata` into node data |
-| `src/graph/flowNodes.tsx` | Subtitle under default node label |
-| `src/components/NodeDetailDrawer.tsx` | Metadata section in drawer |
+| `src/graph/scopeGroups.ts` | Frame build, nesting, expansion |
+| `src/graph/groupChrome.ts` | Play/include frame class tokens |
+| `src/graph/displayGraph.ts` | Conditional include merge |
+| `src/graph/includeSkip.ts` | Skipped include inactive sets |
+| `src/graph/layoutNodes.ts` | Play columns, `orderedPlayIds` |
+| `src/graph/focusPlayViewport.ts` | Next-play viewport helper |
+| `src/graph/flowElements.ts` | Play nav data, inactive styling |
+| `src/graph/flowNodes.tsx` | Scope group variants, next-play footer |
+| `src/graph/activePath.ts` | Conditional include branch traversal |
+| `src/components/RouteGraphPanel.tsx` | Minimap colors for typed frames |
+| `src/index.css` | Play/include/inactive frame styles |
+| `src/types/routeGraph.ts` | `include_depth`, `parent_include_id` |
 
 ---
 
-## 2026-05-16 — Configuration cards: titles and side-by-side layout
+## 2026-05-16 — import_role and include_role expansion
+
+**See also**: [Backend changelog — same feature](../backend/CHANGELOG.md#2026-05-16--import_role-and-include_role-expansion)
 
 **Changes**
 
-- **Connect to repository** — `RepoFormCard` uses a PatternFly `CardTitle` (“Connect to repository”), matching the “Saved route trees” heading on `SavedSessionsCard`.
-- **Responsive config row** — `InnerApp.tsx` wraps both cards in `art-config-grid`. Below 992px they stack with a 16px gap; at `lg` and up they sit in two equal columns. When only one card is visible, it spans the full row.
+- **Role subtitles** — `Role` nodes show `data.tasks_file` in the graph subtitle when a role’s tasks file was resolved and expanded (same as `Include` nodes).
 
 **Related files**
 
 | File | Role |
 |------|------|
-| `src/components/RepoFormCard.tsx` | Repository form card title |
-| `src/components/SavedSessionsCard.tsx` | Saved trees card (spacing via grid gap) |
-| `src/InnerApp.tsx` | `art-config-grid` wrapper |
-| `src/index.css` | `art-config-grid` responsive grid |
+| `src/graph/nodeMetadata.ts` | `tasks_file` subtitle for `Role` and `Include` |
 
 ---
 
-## 2026-05-16 — Simulation card layout and matched graph height
+## 2026-05-16 — Include expansion and fork path visualization
+
+**See also**: [Backend changelog — same feature](../backend/CHANGELOG.md#2026-05-16--include-expansion-and-fork-path-visualization)
 
 **Changes**
 
-- **Simulation card (`SimulationCard.tsx`, `index.css`)** — Collections list wraps and stays inside the card border; added spacing above **Evaluate forks**; removed the default blue focus ring on env / `extra_vars` textareas. The card uses natural content height (`height: auto`, `overflow: visible`) so long collection lists are not clipped.
-- **Graph panel height** — The React Flow host no longer uses viewport-based `calc(100dvh …)` sizing. `InnerApp.tsx` wraps the graph and simulation columns in `art-graph-cell` / `art-simulation-cell`; CSS grid row height follows the simulation card, and `art-graph-host` plus `.react-flow` fill that height (`flex: 1`, `height: 100%`). A `240px` minimum applies when the card is very short (empty graph state).
+- **Synthetic merge nodes** — `collapseSyntheticNodes.ts` removes display-only join nodes after `when` forks and rewires edges; the API graph is unchanged for simulation.
+- **Route view modes** — Simulation panel radios: **Show all paths** (every branch visible) and **Active path only** (nodes and edges on the selected route only). **Evaluate forks** applies simulation results to fork toggles and switches to active path mode.
+- **Inactive branch styling** — In show-all mode, edges off the selected route use grey dashed strokes (`INACTIVE_EDGE_STROKE`, not animated), including the full downstream branch via `activeEdgeIds()`. Active path mode omits non-selected fork connectors entirely.
+- **Include subtitles** — Include nodes show the expanded tasks file path from `data.tasks_file` in the node subtitle.
 
 **Related files**
 
 | File | Role |
 |------|------|
-| `src/components/SimulationCard.tsx` | Simulation form, collections, evaluate forks |
-| `src/InnerApp.tsx` | Grid column wrappers for graph and simulation |
-| `src/index.css` | `art-main-grid`, `art-graph-cell`, `art-simulation-cell`, `art-simulation-card`, `art-graph-host` |
+| `src/graph/collapseSyntheticNodes.ts` | Hide synthetic merge nodes in the display graph |
+| `src/graph/activePath.ts` | Active node/edge sets, path view mode types |
+| `src/graph/flowElements.ts` | Path filtering, edge visibility and styling |
+| `src/graph/constants.ts` | `INACTIVE_EDGE_STROKE`, `INACTIVE_EDGE_DASH` |
+| `src/components/SimulationCard.tsx` | Route view radios |
+| `src/InnerApp.tsx` | `pathViewMode`, simulate → branch choices |
+| `src/lib/browserPersistence.ts` | Persist `pathViewMode` in saved snapshots |
+| `src/graph/nodeMetadata.ts` | Include `tasks_file` subtitle |
+
+---
+
+## 2026-05-16 — Repository and saved-tree action controls
+
+**Changes**
+
+- **Connect to repository (`RepoFormCard.tsx`)** — Primary actions use shorter labels (**Analyze**, **Graph**) with PatternFly icons (`ProcessAutomationIcon`, `RouteIcon`). **Graph** and the playbook selector appear only after a successful analyze (`sessionId`). Buttons sit above the selector; analyze progress and the “N playbooks discovered” hint sit between the buttons and the select (hint text says “choose one below”). Graph/simulate loading messages stay in the graph and simulation panels, not this card.
+- **Saved route trees (`SavedSessionsCard.tsx`)** — **Load**, **Delete**, and **Save** are icon-only toolbar buttons (`ImportIcon`, `TrashIcon`, `SaveIcon`) with `aria-label`s. Help copy refers to **Analyze** instead of “Analyze repository”.
+- **Layout CSS (`index.css`)** — `art-repo-actions` stacks buttons, notes, and playbook select with tight vertical spacing; toolbar padding inside that block is removed to avoid a large gap above the hint.
+
+**Related files**
+
+| File | Role |
+|------|------|
+| `src/components/RepoFormCard.tsx` | Analyze/graph actions, conditional playbook select, inline notes |
+| `src/components/SavedSessionsCard.tsx` | Icon-only load/delete/save controls |
+| `src/InnerApp.tsx` | Passes `loadingPhase` into `RepoFormCard` |
+| `src/index.css` | `art-repo-actions`, `art-repo-actions-notes`, `art-repo-hint` |
 
 ---
 
@@ -148,92 +183,59 @@ Also in `src/graph/constants.ts`:
 
 ---
 
-## 2026-05-16 — Repository and saved-tree action controls
+## 2026-05-16 — Simulation card layout and matched graph height
 
 **Changes**
 
-- **Connect to repository (`RepoFormCard.tsx`)** — Primary actions use shorter labels (**Analyze**, **Graph**) with PatternFly icons (`ProcessAutomationIcon`, `RouteIcon`). **Graph** and the playbook selector appear only after a successful analyze (`sessionId`). Buttons sit above the selector; analyze progress and the “N playbooks discovered” hint sit between the buttons and the select (hint text says “choose one below”). Graph/simulate loading messages stay in the graph and simulation panels, not this card.
-- **Saved route trees (`SavedSessionsCard.tsx`)** — **Load**, **Delete**, and **Save** are icon-only toolbar buttons (`ImportIcon`, `TrashIcon`, `SaveIcon`) with `aria-label`s. Help copy refers to **Analyze** instead of “Analyze repository”.
-- **Layout CSS (`index.css`)** — `art-repo-actions` stacks buttons, notes, and playbook select with tight vertical spacing; toolbar padding inside that block is removed to avoid a large gap above the hint.
+- **Simulation card (`SimulationCard.tsx`, `index.css`)** — Collections list wraps and stays inside the card border; added spacing above **Evaluate forks**; removed the default blue focus ring on env / `extra_vars` textareas. The card uses natural content height (`height: auto`, `overflow: visible`) so long collection lists are not clipped.
+- **Graph panel height** — The React Flow host no longer uses viewport-based `calc(100dvh …)` sizing. `InnerApp.tsx` wraps the graph and simulation columns in `art-graph-cell` / `art-simulation-cell`; CSS grid row height follows the simulation card, and `art-graph-host` plus `.react-flow` fill that height (`flex: 1`, `height: 100%`). A `240px` minimum applies when the card is very short (empty graph state).
 
 **Related files**
 
 | File | Role |
 |------|------|
-| `src/components/RepoFormCard.tsx` | Analyze/graph actions, conditional playbook select, inline notes |
-| `src/components/SavedSessionsCard.tsx` | Icon-only load/delete/save controls |
-| `src/InnerApp.tsx` | Passes `loadingPhase` into `RepoFormCard` |
-| `src/index.css` | `art-repo-actions`, `art-repo-actions-notes`, `art-repo-hint` |
+| `src/components/SimulationCard.tsx` | Simulation form, collections, evaluate forks |
+| `src/InnerApp.tsx` | Grid column wrappers for graph and simulation |
+| `src/index.css` | `art-main-grid`, `art-graph-cell`, `art-simulation-cell`, `art-simulation-card`, `art-graph-host` |
 
 ---
 
-## 2026-05-16 — Include expansion and fork path visualization
-
-**See also**: [Backend changelog — same feature](../backend/CHANGELOG.md#2026-05-16--include-expansion-and-fork-path-visualization)
+## 2026-05-16 — Configuration cards: titles and side-by-side layout
 
 **Changes**
 
-- **Synthetic merge nodes** — `collapseSyntheticNodes.ts` removes display-only join nodes after `when` forks and rewires edges; the API graph is unchanged for simulation.
-- **Route view modes** — Simulation panel radios: **Show all paths** (every branch visible) and **Active path only** (nodes and edges on the selected route only). **Evaluate forks** applies simulation results to fork toggles and switches to active path mode.
-- **Inactive branch styling** — In show-all mode, edges off the selected route use grey dashed strokes (`INACTIVE_EDGE_STROKE`, not animated), including the full downstream branch via `activeEdgeIds()`. Active path mode omits non-selected fork connectors entirely.
-- **Include subtitles** — Include nodes show the expanded tasks file path from `data.tasks_file` in the node subtitle.
+- **Connect to repository** — `RepoFormCard` uses a PatternFly `CardTitle` (“Connect to repository”), matching the “Saved route trees” heading on `SavedSessionsCard`.
+- **Responsive config row** — `InnerApp.tsx` wraps both cards in `art-config-grid`. Below 992px they stack with a 16px gap; at `lg` and up they sit in two equal columns. When only one card is visible, it spans the full row.
 
 **Related files**
 
 | File | Role |
 |------|------|
-| `src/graph/collapseSyntheticNodes.ts` | Hide synthetic merge nodes in the display graph |
-| `src/graph/activePath.ts` | Active node/edge sets, path view mode types |
-| `src/graph/flowElements.ts` | Path filtering, edge visibility and styling |
-| `src/graph/constants.ts` | `INACTIVE_EDGE_STROKE`, `INACTIVE_EDGE_DASH` |
-| `src/components/SimulationCard.tsx` | Route view radios |
-| `src/InnerApp.tsx` | `pathViewMode`, simulate → branch choices |
-| `src/lib/browserPersistence.ts` | Persist `pathViewMode` in saved snapshots |
-| `src/graph/nodeMetadata.ts` | Include `tasks_file` subtitle |
+| `src/components/RepoFormCard.tsx` | Repository form card title |
+| `src/components/SavedSessionsCard.tsx` | Saved trees card (spacing via grid gap) |
+| `src/InnerApp.tsx` | `art-config-grid` wrapper |
+| `src/index.css` | `art-config-grid` responsive grid |
 
 ---
 
-## 2026-05-16 — import_role and include_role expansion
+## 2026-05-16 — Node metadata for plays and tasks
 
-**See also**: [Backend changelog — same feature](../backend/CHANGELOG.md#2026-05-16--import_role-and-include_role-expansion)
+**See also**: [Backend changelog — same feature](../backend/CHANGELOG.md#2026-05-16--node-metadata-for-plays-and-tasks)
 
 **Changes**
 
-- **Role subtitles** — `Role` nodes show `data.tasks_file` in the graph subtitle when a role’s tasks file was resolved and expanded (same as `Include` nodes).
+- **`GraphNode.metadata`** — Types and graph mapping consume the new optional field from `GET /sessions/:id/graph`. Play nodes expose `metadata.hosts`; task nodes expose `metadata.module` (resolved FQCN when the API provides it).
+- **Graph subtitles** — `nodeMetadata.ts` formats metadata into a one-line subtitle (`hosts: …` for plays, module name for tasks). `flowElements.ts` passes `subtitle` into React Flow node data; `ArtDefault` in `flowNodes.tsx` renders it under the kind/label.
+- **Detail drawer** — `NodeDetailDrawer.tsx` shows a dedicated metadata JSON block above the full `data` payload when metadata is non-empty.
+
+Saved browser snapshots from before this API change will not include `metadata` until the graph is loaded again from the server.
 
 **Related files**
 
 | File | Role |
 |------|------|
-| `src/graph/nodeMetadata.ts` | `tasks_file` subtitle for `Role` and `Include` |
-
----
-
-## 2026-05-25 — Play and include scope frames
-
-**See also**: [Backend changelog — same feature](../backend/CHANGELOG.md#2026-05-25--play-and-include-scope-frames)
-
-**Changes**
-
-- **Scope group frames** — Play frames (purple) and include frames (red, lighter fill by nesting depth) wrap playbook scope; block/role frames keep the neutral dashed style. Chrome tokens live in `groupChrome.ts` and `index.css`.
-- **Nested includes** — Include frames nest deepest-first; parent frames grow to fit child frames and tasks. Nested include entry nodes (conditional or plain) sit inside the parent include frame; the include anchor itself is never inside its own frame.
-- **Conditional includes** — `collapseConditionalIncludes()` merges fork + include into one node (like conditional tasks). Skipped includes dim the whole include subtree (frames and tasks).
-- **Play columns** — Each play lays out as its own vertical column from a shared top Y, side-by-side horizontally. **Next play ↓** on play frames pans to the next column (`focusPlayViewport.ts`).
-- **Frame sizing** — Bounds are computed from relative child extents with extra bottom/right inset so the last task and nested frames stay inside the border.
-
-**Related files**
-
-| File | Role |
-|------|------|
-| `src/graph/scopeGroups.ts` | Frame build, nesting, expansion |
-| `src/graph/groupChrome.ts` | Play/include frame class tokens |
-| `src/graph/displayGraph.ts` | Conditional include merge |
-| `src/graph/includeSkip.ts` | Skipped include inactive sets |
-| `src/graph/layoutNodes.ts` | Play columns, `orderedPlayIds` |
-| `src/graph/focusPlayViewport.ts` | Next-play viewport helper |
-| `src/graph/flowElements.ts` | Play nav data, inactive styling |
-| `src/graph/flowNodes.tsx` | Scope group variants, next-play footer |
-| `src/graph/activePath.ts` | Conditional include branch traversal |
-| `src/components/RouteGraphPanel.tsx` | Minimap colors for typed frames |
-| `src/index.css` | Play/include/inactive frame styles |
-| `src/types/routeGraph.ts` | `include_depth`, `parent_include_id` |
+| `src/types/routeGraph.ts` | `metadata` on `GraphNode` |
+| `src/graph/nodeMetadata.ts` | Subtitle formatting from metadata |
+| `src/graph/flowElements.ts` | Passes `subtitle` and `metadata` into node data |
+| `src/graph/flowNodes.tsx` | Subtitle under default node label |
+| `src/components/NodeDetailDrawer.tsx` | Metadata section in drawer |
