@@ -3,6 +3,8 @@ import {
   LAYER_GAP_Y,
   NEST_INDENT_X,
   NODE_HORIZONTAL_GAP,
+  PLAY_COLUMN_GAP_X,
+  PLAY_FRAME_FOOTER_H,
   PLAY_SECTION_GAP_Y,
 } from "./constants";
 import { layoutNodeSize } from "./nodeLayoutSize";
@@ -24,6 +26,7 @@ export type LayoutSection = {
 
 /**
  * Preamble (no play_id) then one section per play in YAML/build order.
+ * Each play is laid out in its own vertical column (same top Y, separate X).
  */
 export function partitionIntoSections(g: RouteGraph): LayoutSection[] {
   const sections: LayoutSection[] = [];
@@ -75,6 +78,13 @@ export function partitionIntoSections(g: RouteGraph): LayoutSection[] {
   return sections;
 }
 
+/** Play section ids in layout order (excludes preamble and orphan). */
+export function orderedPlayIds(g: RouteGraph): string[] {
+  return partitionIntoSections(g)
+    .filter((s) => s.id !== "preamble" && s.id !== "orphan")
+    .map((s) => s.id);
+}
+
 /** First layout node in the first section (for viewport focus). */
 export function graphRootNodeId(g: RouteGraph): string | null {
   if (g.nodes.length === 0) return null;
@@ -97,10 +107,11 @@ function layoutSection(
   sectionIds: Set<string>,
   yOffset: number,
   orderIndex: Map<string, number>,
-): { positions: Map<string, { x: number; y: number }>; maxY: number } {
+  bottomReserve = 0,
+): { positions: Map<string, { x: number; y: number }>; maxY: number; maxX: number } {
   const pos = new Map<string, { x: number; y: number }>();
   const nodes = g.nodes.filter((n) => sectionIds.has(n.id));
-  if (nodes.length === 0) return { positions: pos, maxY: yOffset };
+  if (nodes.length === 0) return { positions: pos, maxY: yOffset, maxX: 0 };
 
   const ids = new Set(nodes.map((n) => n.id));
   const outgoing = new Map<string, GraphEdge[]>();
@@ -217,26 +228,32 @@ function layoutSection(
   }
 
   let sectionMaxY = yOffset;
+  let sectionMaxX = 0;
   for (const [id, p] of pos) {
-    const h = layoutNodeSize(nodeById.get(id)!).h;
+    const { w, h } = layoutNodeSize(nodeById.get(id)!);
     sectionMaxY = Math.max(sectionMaxY, p.y + h);
+    sectionMaxX = Math.max(sectionMaxX, p.x + w);
   }
 
   for (const n of nodes) {
     if (reachable.has(n.id)) continue;
     const i = [...ids].indexOf(n.id);
-    const { h } = layoutNodeSize(n);
+    const { w, h } = layoutNodeSize(n);
     const y = yCursor + i * (h + LAYER_GAP_Y);
-    pos.set(n.id, { x: scopeDepth(n) * NEST_INDENT_X, y });
+    const x = scopeDepth(n) * NEST_INDENT_X;
+    pos.set(n.id, { x, y });
     sectionMaxY = Math.max(sectionMaxY, y + h);
+    sectionMaxX = Math.max(sectionMaxX, x + w);
   }
 
-  return { positions: pos, maxY: sectionMaxY };
+  sectionMaxY += bottomReserve;
+
+  return { positions: pos, maxY: sectionMaxY, maxX: sectionMaxX };
 }
 
 /**
  * Vertical execution layers per play section; horizontal indent by scope_depth;
- * nodes at the same layer and depth are packed without overlap.
+ * play sections are side-by-side columns each starting at the same top Y.
  */
 export function layoutNodes(g: RouteGraph): Map<string, { x: number; y: number }> {
   const pos = new Map<string, { x: number; y: number }>();
@@ -246,12 +263,29 @@ export function layoutNodes(g: RouteGraph): Map<string, { x: number; y: number }
   g.nodes.forEach((n, i) => orderIndex.set(n.id, i));
 
   const sections = partitionIntoSections(g);
-  let yOffset = 0;
+  const preamble = sections.filter((s) => s.id === "preamble" || s.id === "orphan");
+  const playSections = sections.filter((s) => s.id !== "preamble" && s.id !== "orphan");
 
-  for (const section of sections) {
-    const { positions, maxY } = layoutSection(g, section.nodeIds, yOffset, orderIndex);
+  let playTopY = 0;
+  for (const section of preamble) {
+    const { positions, maxY } = layoutSection(g, section.nodeIds, 0, orderIndex);
     for (const [id, p] of positions) pos.set(id, p);
-    yOffset = maxY + PLAY_SECTION_GAP_Y;
+    playTopY = Math.max(playTopY, maxY + PLAY_SECTION_GAP_Y);
+  }
+
+  let xColumn = 0;
+  for (const section of playSections) {
+    const { positions, maxX } = layoutSection(
+      g,
+      section.nodeIds,
+      playTopY,
+      orderIndex,
+      PLAY_FRAME_FOOTER_H,
+    );
+    for (const [id, p] of positions) {
+      pos.set(id, { x: p.x + xColumn, y: p.y });
+    }
+    xColumn += maxX + PLAY_COLUMN_GAP_X;
   }
 
   return pos;

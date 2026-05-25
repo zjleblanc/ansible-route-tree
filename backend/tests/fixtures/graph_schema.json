@@ -20,7 +20,10 @@
             "properties": {
               "scope_depth": { "type": "integer" },
               "group_id": { "type": ["string", "null"] },
-              "group_kind": { "type": ["string", "null"] }
+              "group_kind": { "type": ["string", "null"] },
+              "play_id": { "type": ["string", "null"] },
+              "include_depth": { "type": ["integer", "null"] },
+              "parent_include_id": { "type": ["string", "null"] }
             }
           }
         }

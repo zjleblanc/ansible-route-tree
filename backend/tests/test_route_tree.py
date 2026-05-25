@@ -12,6 +12,8 @@ from ansible_route_tree.simulate import simulate_graph
 from ansible_route_tree.schemas import (
     GROUP_ID_KEY,
     GROUP_KIND_KEY,
+    INCLUDE_DEPTH_KEY,
+    PARENT_INCLUDE_ID_KEY,
     PLAY_ID_KEY,
     SCOPE_DEPTH_KEY,
     EdgeKind,
@@ -187,6 +189,16 @@ def test_graph_nested_import_and_include_chain():
     task_labels = [n.label for n in g.nodes if n.kind == NodeKind.Task]
     assert "Outer include step" in task_labels
     assert "Nested leaf task" in task_labels
+    includes = [n for n in g.nodes if n.kind == NodeKind.Include]
+    outer = next(n for n in includes if "nested_include.yml" in n.label)
+    inner = next(n for n in includes if "nested_leaf.yml" in n.label)
+    assert outer.metadata[INCLUDE_DEPTH_KEY] == 0
+    assert outer.metadata[PARENT_INCLUDE_ID_KEY] is None
+    assert inner.metadata[INCLUDE_DEPTH_KEY] == 1
+    assert inner.metadata[PARENT_INCLUDE_ID_KEY] == outer.id
+    nested_leaf = next(n for n in g.nodes if n.label == "Nested leaf task")
+    assert nested_leaf.metadata[PARENT_INCLUDE_ID_KEY] == outer.id
+    assert nested_leaf.metadata[GROUP_ID_KEY] == inner.id
     _validate(g)
 
 

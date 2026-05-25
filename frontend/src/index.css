@@ -168,11 +168,11 @@ body {
   height: 100%;
 }
 
-.art-graph-toolbar {
+.pf-v6-c-toolbar.art-graph-toolbar {
   flex-shrink: 0;
+  background: #f2f2f2;
   border-bottom: 1px solid #d2d2d2;
-  padding: 6px 12px;
-  background: #fafafa;
+  padding: 8px;
 }
 
 .art-graph-host .react-flow {
@@ -191,6 +191,27 @@ body {
   box-sizing: border-box;
 }
 
+/* RH purple #5e40be — matches Play node outline */
+.art-scope-group-node--play {
+  border: 2px solid #5e40be;
+  background: rgba(94, 64, 190, 0.06);
+}
+
+/* RH core red #ee0000 — matches Playbook node outline */
+.art-scope-group-node--include {
+  border: 2px solid #ee0000;
+  background: rgba(238, 0, 0, 0.08);
+}
+
+.art-scope-group-node--include-depth-1 {
+  background: rgba(238, 0, 0, 0.05);
+}
+
+.art-scope-group-node--include-depth-2,
+.art-scope-group-node--include-depth-3 {
+  background: rgba(238, 0, 0, 0.03);
+}
+
 .art-scope-group-node__label {
   display: block;
   padding: 4px 10px;
@@ -199,6 +220,29 @@ body {
   color: #4d4d4d;
   line-height: 1.35;
   word-break: break-word;
+}
+
+.art-scope-group-node--play-host {
+  position: relative;
+}
+
+.art-scope-group-node--inactive {
+  opacity: 0.45;
+  border-style: dashed !important;
+}
+
+.art-art-node--inactive {
+  opacity: 0.45;
+  border-style: dashed !important;
+}
+
+.art-scope-group-node__footer {
+  position: absolute;
+  bottom: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  pointer-events: auto;
+  z-index: 10;
 }
 
 .art-conditional-task-node--skipped {

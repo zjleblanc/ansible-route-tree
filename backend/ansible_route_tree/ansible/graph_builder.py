@@ -15,6 +15,8 @@ from ansible_route_tree.ansible.parse import load_yaml
 from ansible_route_tree.schemas import (
     GROUP_ID_KEY,
     GROUP_KIND_KEY,
+    INCLUDE_DEPTH_KEY,
+    PARENT_INCLUDE_ID_KEY,
     PLAY_ID_KEY,
     SCOPE_DEPTH_KEY,
     CollectionResolution,
@@ -163,6 +165,15 @@ class _GraphBuilder:
             node.metadata[GROUP_ID_KEY] = None
             node.metadata[GROUP_KIND_KEY] = None
         node.metadata[PLAY_ID_KEY] = play_id
+        include_stack = [gid for gid, gkind in self._scope_stack if gkind == NodeKind.Include]
+        if include_stack:
+            node.metadata[INCLUDE_DEPTH_KEY] = len(include_stack) - 1
+            node.metadata[PARENT_INCLUDE_ID_KEY] = (
+                include_stack[-2] if len(include_stack) > 1 else None
+            )
+        else:
+            node.metadata[INCLUDE_DEPTH_KEY] = None
+            node.metadata[PARENT_INCLUDE_ID_KEY] = None
 
     def _append_node(self, node: GraphNode) -> GraphNode:
         self._attach_scope(node)

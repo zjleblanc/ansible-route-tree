@@ -1,5 +1,9 @@
 import { Button } from "@patternfly/react-core";
-import { Handle, Position, type NodeProps } from "@xyflow/react";
+import { Handle, Position, useReactFlow, type NodeProps } from "@xyflow/react";
+import type { ScopeFrameKind } from "./groupChrome";
+import { scopeFrameClass, scopeFrameLabelColor } from "./groupChrome";
+import { viewportForPlayTop } from "./focusPlayViewport";
+import { scopeGroupFrameId } from "./scopeGroups";
 
 const handleCenter = { left: "50%", transform: "translateX(-50%)" } as const;
 const handleSide = { top: "50%" } as const;
@@ -68,8 +72,10 @@ export function ForkNode({ data }: NodeProps) {
 
 export function ArtDefault({ data }: NodeProps) {
   const outline = String(data.outlineColor ?? "#707070");
+  const inactive = Boolean(data.inactive);
   return (
     <div
+      className={inactive ? "art-art-node--inactive" : undefined}
       style={{
         position: "relative",
         width: "100%",
@@ -109,7 +115,7 @@ export function ArtDefault({ data }: NodeProps) {
 
 export function ConditionalTaskNode({ data }: NodeProps) {
   const active = (data.activeBranch as string) || "on_true";
-  const skipped = active === "on_false";
+  const skipped = active === "on_false" || Boolean(data.inactive);
   const onPick = data.onPick as (k: string) => void;
   const outline = String(data.outlineColor ?? "#707070");
   return (
@@ -180,10 +186,55 @@ export function ConditionalTaskNode({ data }: NodeProps) {
   );
 }
 
-export function ScopeGroupNode({ data }: NodeProps) {
+function PlayScopeFooter({
+  nextPlayId,
+  isLastPlay,
+}: {
+  nextPlayId: string | null;
+  isLastPlay: boolean;
+}) {
+  const { setViewport, getNode } = useReactFlow();
+
+  if (isLastPlay || !nextPlayId) return null;
+
   return (
-    <div className="art-scope-group-node" aria-hidden>
-      <span className="art-scope-group-node__label">{String(data.label ?? "")}</span>
+    <div className="art-scope-group-node__footer">
+      <Button
+        size="sm"
+        variant="secondary"
+        onClick={() => {
+          const nextFrame = getNode(scopeGroupFrameId(nextPlayId));
+          if (!nextFrame) return;
+          void setViewport(viewportForPlayTop(nextFrame), { duration: 200 });
+        }}
+      >
+        Next play ↓
+      </Button>
+    </div>
+  );
+}
+
+export function ScopeGroupNode({ data }: NodeProps) {
+  const frameKind = (data.frameKind as ScopeFrameKind | undefined) ?? "block";
+  const includeDepth = data.includeDepth as number | undefined;
+  const labelColor = scopeFrameLabelColor(frameKind);
+  const isPlay = frameKind === "play";
+  const inactive = Boolean(data.inactive);
+
+  return (
+    <div
+      className={`${scopeFrameClass(frameKind, includeDepth)}${inactive ? " art-scope-group-node--inactive" : ""}${isPlay ? " art-scope-group-node--play-host" : ""}`}
+      aria-hidden
+    >
+      <span className="art-scope-group-node__label" style={{ color: labelColor }}>
+        {String(data.label ?? "")}
+      </span>
+      {isPlay ? (
+        <PlayScopeFooter
+          nextPlayId={(data.nextPlayId as string | null) ?? null}
+          isLastPlay={Boolean(data.isLastPlay)}
+        />
+      ) : null}
     </div>
   );
 }

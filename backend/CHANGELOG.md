@@ -119,3 +119,24 @@ Sessions store the cloned repo path and playbook list in memory (`jobs/store.py`
 | `tests/fixtures/repos/with_includes/playbooks/role_include.yml` | import_role + include_role fixture |
 | `tests/fixtures/repos/with_includes/roles/demo_role/` | Role tasks for expansion tests |
 | `tests/test_route_tree.py` | `test_graph_import_role_expands` |
+
+---
+
+## 2026-05-25 — Play and include scope frames
+
+**See also**: [Frontend changelog — same feature](../frontend/CHANGELOG.md#2026-05-25--play-and-include-scope-frames)
+
+**Changes**
+
+- **Include nesting metadata** — Scoped nodes may carry `metadata.include_depth` (0 = first include in a play) and `metadata.parent_include_id` (enclosing include id when depth > 0). Keys are exported as `INCLUDE_DEPTH_KEY` and `PARENT_INCLUDE_ID_KEY` in `schemas.py`.
+- **JSON schema** — `tests/fixtures/graph_schema.json` allows `include_depth`, `parent_include_id`, and `play_id` on node metadata.
+- **Tests** — `test_graph_nested_import_and_include_chain` asserts nested include depth and that nested tasks reference the outer include as parent.
+
+**Related files**
+
+| File | Role |
+|------|------|
+| `ansible_route_tree/schemas.py` | Metadata key constants |
+| `ansible_route_tree/ansible/graph_builder.py` | `_attach_scope` include stack metadata |
+| `tests/fixtures/graph_schema.json` | Schema for new metadata keys |
+| `tests/test_route_tree.py` | Nested include metadata assertions |

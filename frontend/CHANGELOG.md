@@ -206,3 +206,34 @@ Also in `src/graph/constants.ts`:
 | File | Role |
 |------|------|
 | `src/graph/nodeMetadata.ts` | `tasks_file` subtitle for `Role` and `Include` |
+
+---
+
+## 2026-05-25 — Play and include scope frames
+
+**See also**: [Backend changelog — same feature](../backend/CHANGELOG.md#2026-05-25--play-and-include-scope-frames)
+
+**Changes**
+
+- **Scope group frames** — Play frames (purple) and include frames (red, lighter fill by nesting depth) wrap playbook scope; block/role frames keep the neutral dashed style. Chrome tokens live in `groupChrome.ts` and `index.css`.
+- **Nested includes** — Include frames nest deepest-first; parent frames grow to fit child frames and tasks. Nested include entry nodes (conditional or plain) sit inside the parent include frame; the include anchor itself is never inside its own frame.
+- **Conditional includes** — `collapseConditionalIncludes()` merges fork + include into one node (like conditional tasks). Skipped includes dim the whole include subtree (frames and tasks).
+- **Play columns** — Each play lays out as its own vertical column from a shared top Y, side-by-side horizontally. **Next play ↓** on play frames pans to the next column (`focusPlayViewport.ts`).
+- **Frame sizing** — Bounds are computed from relative child extents with extra bottom/right inset so the last task and nested frames stay inside the border.
+
+**Related files**
+
+| File | Role |
+|------|------|
+| `src/graph/scopeGroups.ts` | Frame build, nesting, expansion |
+| `src/graph/groupChrome.ts` | Play/include frame class tokens |
+| `src/graph/displayGraph.ts` | Conditional include merge |
+| `src/graph/includeSkip.ts` | Skipped include inactive sets |
+| `src/graph/layoutNodes.ts` | Play columns, `orderedPlayIds` |
+| `src/graph/focusPlayViewport.ts` | Next-play viewport helper |
+| `src/graph/flowElements.ts` | Play nav data, inactive styling |
+| `src/graph/flowNodes.tsx` | Scope group variants, next-play footer |
+| `src/graph/activePath.ts` | Conditional include branch traversal |
+| `src/components/RouteGraphPanel.tsx` | Minimap colors for typed frames |
+| `src/index.css` | Play/include/inactive frame styles |
+| `src/types/routeGraph.ts` | `include_depth`, `parent_include_id` |

@@ -4,8 +4,12 @@ export const LAYER_GAP_Y = 120;
 export const NEST_INDENT_X = 220;
 /** Horizontal gap between nodes at the same layer and scope_depth. */
 export const NODE_HORIZONTAL_GAP = 32;
-/** Vertical gap between disconnected play sections. */
+/** Vertical gap below preamble before play columns. */
 export const PLAY_SECTION_GAP_Y = 80;
+/** Horizontal gap between play columns (each play is its own vertical stack from the top). */
+export const PLAY_COLUMN_GAP_X = 120;
+/** Room at the bottom of a play frame for the “Next play” footer control. */
+export const PLAY_FRAME_FOOTER_H = 48;
 
 /** Default node bounds for React Flow / MiniMap before DOM measure. */
 export const NODE_DIM = {
@@ -14,8 +18,12 @@ export const NODE_DIM = {
   conditionalTask: { width: 260, height: 200 },
 } as const;
 
-/** Padding inside scope group frame nodes. */
+/** Padding inside scope group frame nodes (left, top, bottom). */
 export const GROUP_FRAME_PAD = 24;
+/** Extra inset on the right between child content and the frame border. */
+export const GROUP_FRAME_INSET_R = 8;
+/** Extra bottom inset so the last child node does not clip the frame border. */
+export const GROUP_FRAME_BOTTOM_EXTRA = 16;
 
 /** Active edge / primary accent for React Flow (matches app primary teal). */
 export const PRIMARY_ACCENT = "#37a3a3";

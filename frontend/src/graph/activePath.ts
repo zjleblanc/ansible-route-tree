@@ -1,5 +1,9 @@
 import type { BranchChoice, ForkEval, GraphEdge, RouteGraph } from "../types/routeGraph";
-import { conditionalTaskForkId, isConditionalTaskNode } from "./displayGraph";
+import {
+  conditionalBranchForkId,
+  isConditionalIncludeNode,
+  isConditionalTaskNode,
+} from "./displayGraph";
 
 export type PathViewMode = "all" | "active";
 
@@ -62,11 +66,26 @@ export function activeNodeIds(g: RouteGraph, choices: Record<string, BranchChoic
     const outs = outgoing.get(id) ?? [];
 
     if (node && isConditionalTaskNode(node)) {
-      const forkId = conditionalTaskForkId(node);
+      const forkId = conditionalBranchForkId(node);
       const branch = forkId ? effectiveBranch(forkId, choices) : "on_true";
       if (branch === "on_true") active.add(id);
       for (const e of outs) {
         if (TRAVERSAL_EDGE_KINDS.has(e.kind)) queue.push(e.target);
+      }
+      continue;
+    }
+
+    if (node && isConditionalIncludeNode(node)) {
+      const forkId = conditionalBranchForkId(node);
+      const branch = forkId ? effectiveBranch(forkId, choices) : "on_true";
+      if (branch === "on_true") {
+        active.add(id);
+        for (const e of outs) {
+          if (TRAVERSAL_EDGE_KINDS.has(e.kind)) queue.push(e.target);
+        }
+      } else {
+        const skip = outs.find((e) => e.kind === "on_false");
+        if (skip) queue.push(skip.target);
       }
       continue;
     }
@@ -105,7 +124,7 @@ export function activeEdgeIds(g: RouteGraph, choices: Record<string, BranchChoic
     const outs = outgoing.get(id) ?? [];
 
     if (node && isConditionalTaskNode(node)) {
-      const forkId = conditionalTaskForkId(node);
+      const forkId = conditionalBranchForkId(node);
       const branch = forkId ? effectiveBranch(forkId, choices) : "on_true";
       if (branch === "on_true") {
         for (const e of outs) {
@@ -117,6 +136,26 @@ export function activeEdgeIds(g: RouteGraph, choices: Record<string, BranchChoic
       } else {
         for (const e of outs) {
           if (TRAVERSAL_EDGE_KINDS.has(e.kind)) queue.push(e.target);
+        }
+      }
+      continue;
+    }
+
+    if (node && isConditionalIncludeNode(node)) {
+      const forkId = conditionalBranchForkId(node);
+      const branch = forkId ? effectiveBranch(forkId, choices) : "on_true";
+      if (branch === "on_true") {
+        for (const e of outs) {
+          if (TRAVERSAL_EDGE_KINDS.has(e.kind)) {
+            activeEdges.add(e.id);
+            queue.push(e.target);
+          }
+        }
+      } else {
+        const skip = outs.find((e) => e.kind === "on_false");
+        if (skip) {
+          activeEdges.add(skip.id);
+          queue.push(skip.target);
         }
       }
       continue;

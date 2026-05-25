@@ -7,6 +7,8 @@ export type NodeScopeMetadata = {
   group_id?: string | null;
   group_kind?: string | null;
   play_id?: string | null;
+  include_depth?: number | null;
+  parent_include_id?: string | null;
 };
 
 /** Node in the route graph JSON from GET /sessions/:id/graph */

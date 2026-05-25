@@ -20,6 +20,8 @@ SCOPE_DEPTH_KEY = "scope_depth"
 GROUP_ID_KEY = "group_id"
 GROUP_KIND_KEY = "group_kind"
 PLAY_ID_KEY = "play_id"
+INCLUDE_DEPTH_KEY = "include_depth"
+PARENT_INCLUDE_ID_KEY = "parent_include_id"
 
 
 class NodeKind(str, Enum):

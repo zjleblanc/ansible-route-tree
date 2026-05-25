@@ -69,7 +69,7 @@ export function RouteGraphPanel({
               <ToolbarGroup align={{ default: "alignStart" }}>
                 <ToolbarItem>
                   <Title headingLevel="h5" size="md" style={{ margin: 0 }}>
-                    Playbook: {playbookDisplayLabel(playbookPath ?? graph.playbook_path)}
+                    {playbookDisplayLabel(playbookPath ?? graph.playbook_path)}
                   </Title>
                 </ToolbarItem>
               </ToolbarGroup>
@@ -102,11 +102,21 @@ export function RouteGraphPanel({
             zoomable
             style={{ backgroundColor: "#dedede" }}
             nodeColor={(node) => {
-              if (node.type === "scopeGroup") return "#e8e8e8";
+              if (node.type === "scopeGroup") {
+                const kind = (node.data as { frameKind?: string } | undefined)?.frameKind;
+                if (kind === "play") return "#d0c5f4";
+                if (kind === "include") return "#fbc5c5";
+                return "#e8e8e8";
+              }
               return String((node.data as { minimapFill?: string } | undefined)?.minimapFill ?? "#e0e0e0");
             }}
             nodeStrokeColor={(node) => {
-              if (node.type === "scopeGroup") return "#a6a6a6";
+              if (node.type === "scopeGroup") {
+                const kind = (node.data as { frameKind?: string } | undefined)?.frameKind;
+                if (kind === "play") return "#5e40be";
+                if (kind === "include") return "#ee0000";
+                return "#a6a6a6";
+              }
               return String((node.data as { outlineColor?: string } | undefined)?.outlineColor ?? "#707070");
             }}
             nodeStrokeWidth={2}
