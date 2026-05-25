@@ -1,5 +1,5 @@
 import { Position, type Edge, type Node } from "@xyflow/react";
-import type { BranchChoice, RouteGraph } from "../types/routeGraph";
+import type { BranchChoice, GraphNode, RouteGraph } from "../types/routeGraph";
 import { INACTIVE_EDGE_DASH, INACTIVE_EDGE_STROKE, NODE_DIM, PRIMARY_ACCENT } from "./constants";
 import {
   activeEdgeIds,
@@ -8,35 +8,75 @@ import {
   type PathViewMode,
 } from "./activePath";
 import { collapseSyntheticNodes } from "./collapseSyntheticNodes";
+import {
+  conditionalTaskForkId,
+  isConditionalTaskNode,
+  prepareDisplayGraph,
+} from "./displayGraph";
 import { layoutNodes } from "./layoutNodes";
 import { nodeChromeForKind } from "./nodeChrome";
 import { nodeMetadataSubtitle } from "./nodeMetadata";
+import { buildScopeGroupLayout } from "./scopeGroups";
 
 export type BuildFlowOptions = {
   pathViewMode: PathViewMode;
   branchChoices: Record<string, BranchChoice>;
   setBranchChoice: (id: string, k: BranchChoice) => void;
+  showGroupFrames: boolean;
 };
+
+function branchKey(n: GraphNode, choices: Record<string, BranchChoice>): BranchChoice {
+  if (isConditionalTaskNode(n)) {
+    const fid = conditionalTaskForkId(n);
+    if (fid) return choices[fid] ?? "on_true";
+  }
+  if (n.kind === "Fork") return choices[n.id] ?? "on_true";
+  return "on_true";
+}
 
 export function buildFlowElements(
   g: RouteGraph,
-  { pathViewMode, branchChoices, setBranchChoice }: BuildFlowOptions,
+  { pathViewMode, branchChoices, setBranchChoice, showGroupFrames }: BuildFlowOptions,
 ): { nodes: Node[]; edges: Edge[] } {
   const collapsed = collapseSyntheticNodes(g);
+
+  const playAnchorsById = new Map<string, GraphNode>();
+  for (const n of collapsed.nodes) {
+    if (n.kind === "Play") playAnchorsById.set(n.id, n);
+  }
+
+  let display = prepareDisplayGraph(collapsed, { showGroupFrames });
+
   const choices = branchChoices;
+  const activeNodes = activeNodeIds(display, choices);
+  const activeEdges = activeEdgeIds(display, choices);
 
-  const activeNodes = activeNodeIds(collapsed, choices);
-  const activeEdges = activeEdgeIds(collapsed, choices);
+  if (pathViewMode === "active") {
+    display = filterGraphByActiveNodes(display, activeNodes);
+  }
 
-  const display =
-    pathViewMode === "active" ? filterGraphByActiveNodes(collapsed, activeNodes) : collapsed;
+  const absolutePos = layoutNodes(display);
+  const { frameNodes, childPositions, parentFrameByNodeId } = buildScopeGroupLayout(
+    display.nodes,
+    absolutePos,
+    {
+      showFrames: showGroupFrames,
+      hidePlayAnchors: showGroupFrames,
+      playAnchorsById,
+    },
+  );
 
-  const pos = layoutNodes(display);
-  const nodes: Node[] = display.nodes.map((n) => {
+  const contentNodes: Node[] = display.nodes.map((n) => {
     const chrome = nodeChromeForKind(n.kind);
+    const parentId = parentFrameByNodeId.get(n.id);
+
+    const forkId = conditionalTaskForkId(n);
+    const activeBranch = branchKey(n, choices);
+
     const base = {
       id: n.id,
-      position: pos.get(n.id) || { x: 0, y: 0 },
+      position: childPositions.get(n.id) || { x: 0, y: 0 },
+      parentId,
       data: {
         label: `${n.kind}: ${n.label}`,
         subtitle: nodeMetadataSubtitle(n),
@@ -45,29 +85,49 @@ export function buildFlowElements(
         metadata: n.metadata ?? {},
         outlineColor: chrome.outline,
         minimapFill: chrome.minimap,
-        whenExpr: n.kind === "Fork" ? n.data.when : undefined,
-        activeBranch: choices[n.id] || "on_true",
-        onPick: (k: string) => setBranchChoice(n.id, k as BranchChoice),
+        whenExpr: isConditionalTaskNode(n)
+          ? String(n.data?.when ?? "")
+          : n.kind === "Fork"
+            ? String(n.data.when ?? "")
+            : undefined,
+        forkId,
+        activeBranch,
+        onPick: (k: string) => {
+          const key = forkId ?? (n.kind === "Fork" ? n.id : n.id);
+          setBranchChoice(key, k as BranchChoice);
+        },
         pathViewMode,
       },
     };
+
+    if (isConditionalTaskNode(n)) {
+      return {
+        ...base,
+        type: "conditionalTask",
+        ...NODE_DIM.conditionalTask,
+        sourcePosition: Position.Bottom,
+        targetPosition: Position.Top,
+      };
+    }
     if (n.kind === "Fork") {
       return {
         ...base,
         type: "fork",
         ...NODE_DIM.fork,
-        sourcePosition: Position.Right,
-        targetPosition: Position.Left,
+        sourcePosition: Position.Bottom,
+        targetPosition: Position.Top,
       };
     }
     return {
       ...base,
       type: "art",
       ...NODE_DIM.art,
-      sourcePosition: Position.Right,
-      targetPosition: Position.Left,
+      sourcePosition: Position.Bottom,
+      targetPosition: Position.Top,
     };
   });
+
+  const nodes: Node[] = [...frameNodes, ...contentNodes];
 
   const edges: Edge[] = display.edges
     .filter((e) => pathViewMode === "all" || activeEdges.has(e.id))

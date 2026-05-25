@@ -1,8 +1,9 @@
 from __future__ import annotations
 
 import re
+from contextlib import contextmanager
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any, Callable, Iterator
 
 from ansible_route_tree.ansible.fqcn import (
     collect_fqcn_strings_from_value,
@@ -11,7 +12,18 @@ from ansible_route_tree.ansible.fqcn import (
     task_module_key,
 )
 from ansible_route_tree.ansible.parse import load_yaml
-from ansible_route_tree.schemas import CollectionResolution, EdgeKind, GraphEdge, GraphNode, NodeKind, RouteGraph
+from ansible_route_tree.schemas import (
+    GROUP_ID_KEY,
+    GROUP_KIND_KEY,
+    PLAY_ID_KEY,
+    SCOPE_DEPTH_KEY,
+    CollectionResolution,
+    EdgeKind,
+    GraphEdge,
+    GraphNode,
+    NodeKind,
+    RouteGraph,
+)
 
 
 def _play_collections(play: dict[str, Any]) -> list[str]:
@@ -135,6 +147,35 @@ class _GraphBuilder:
         self.edges: list[GraphEdge] = []
         self._seq = 0
         self.fqcn_seen: set[str] = set()
+        self._scope_stack: list[tuple[str, NodeKind]] = []
+
+    def _attach_scope(self, node: GraphNode) -> None:
+        node.metadata[SCOPE_DEPTH_KEY] = len(self._scope_stack)
+        play_id: str | None = None
+        for gid, gkind in self._scope_stack:
+            if gkind == NodeKind.Play:
+                play_id = gid
+        if self._scope_stack:
+            gid, gkind = self._scope_stack[-1]
+            node.metadata[GROUP_ID_KEY] = gid
+            node.metadata[GROUP_KIND_KEY] = gkind.value
+        else:
+            node.metadata[GROUP_ID_KEY] = None
+            node.metadata[GROUP_KIND_KEY] = None
+        node.metadata[PLAY_ID_KEY] = play_id
+
+    def _append_node(self, node: GraphNode) -> GraphNode:
+        self._attach_scope(node)
+        self.nodes.append(node)
+        return node
+
+    @contextmanager
+    def _scope(self, anchor: GraphNode) -> Iterator[None]:
+        self._scope_stack.append((anchor.id, anchor.kind))
+        try:
+            yield
+        finally:
+            self._scope_stack.pop()
 
     def _nid(self, prefix: str) -> str:
         self._seq += 1
@@ -209,7 +250,7 @@ class _GraphBuilder:
             label=Path(self.playbook_path).name,
             data={"path": self.playbook_path},
         )
-        self.nodes.append(pb_node)
+        self._append_node(pb_node)
         last_id = pb_node.id
 
         for pi, play in enumerate(plays):
@@ -222,7 +263,7 @@ class _GraphBuilder:
                     label=f"import_playbook: {path or ip}",
                     data={"import_playbook": ip, "path": path},
                 )
-                self.nodes.append(n)
+                self._append_node(n)
                 self.edges.append(GraphEdge(id=self._eid(), source=last_id, target=n.id, kind=EdgeKind.next))
                 if not path:
                     self.on_warning("import_playbook uses templated path; not expanded")
@@ -242,15 +283,16 @@ class _GraphBuilder:
                 },
                 metadata=_play_metadata(play),
             )
-            self.nodes.append(play_node)
             self.edges.append(GraphEdge(id=self._eid(), source=last_id, target=play_node.id, kind=EdgeKind.next))
             pc = _play_collections(play)
             inner_last = play_node.id
-            for section in ("pre_tasks", "roles", "tasks", "post_tasks"):
-                if section == "roles" and section in play:
-                    inner_last = self._walk_roles(play["roles"], inner_last, pc, self.playbook_path)
-                elif section in play and isinstance(play[section], list):
-                    inner_last = self._walk_tasks(play[section], inner_last, pc, self.playbook_path)
+            with self._scope(play_node):
+                self._append_node(play_node)
+                for section in ("pre_tasks", "roles", "tasks", "post_tasks"):
+                    if section == "roles" and section in play:
+                        inner_last = self._walk_roles(play["roles"], inner_last, pc, self.playbook_path)
+                    elif section in play and isinstance(play[section], list):
+                        inner_last = self._walk_tasks(play[section], inner_last, pc, self.playbook_path)
             last_id = inner_last
 
         cols = self._collection_manifest()
@@ -305,7 +347,7 @@ class _GraphBuilder:
                         label=f"when: {when_str[:80]}",
                         data={"when": when_str, "file": source_file},
                     )
-                    self.nodes.append(fork)
+                    self._append_node(fork)
                     self.edges.append(GraphEdge(id=self._eid(), source=cur, target=fork.id, kind=EdgeKind.next))
                     merge_after = self._nid("merge")
                     merge_node = GraphNode(
@@ -314,7 +356,7 @@ class _GraphBuilder:
                         label="merge",
                         data={"synthetic": True},
                     )
-                    self.nodes.append(merge_node)
+                    self._append_node(merge_node)
                     end = self._expand_task_file(
                         fork.id,
                         dname,
@@ -351,7 +393,7 @@ class _GraphBuilder:
                         label=f"when: {when_str[:80]}",
                         data={"when": when_str, "file": source_file},
                     )
-                    self.nodes.append(fork)
+                    self._append_node(fork)
                     self.edges.append(GraphEdge(id=self._eid(), source=cur, target=fork.id, kind=EdgeKind.next))
                     merge_after = self._nid("merge")
                     merge_node = GraphNode(
@@ -360,7 +402,7 @@ class _GraphBuilder:
                         label="merge",
                         data={"synthetic": True},
                     )
-                    self.nodes.append(merge_node)
+                    self._append_node(merge_node)
                     end = self._expand_role(
                         fork.id,
                         dname,
@@ -416,7 +458,7 @@ class _GraphBuilder:
                     label=f"when: {when_str[:80]}",
                     data={"when": when_str, "file": source_file},
                 )
-                self.nodes.append(fork)
+                self._append_node(fork)
                 self.edges.append(GraphEdge(id=self._eid(), source=cur, target=fork.id, kind=EdgeKind.next))
                 merge_node = GraphNode(
                     id=merge_after,
@@ -424,7 +466,7 @@ class _GraphBuilder:
                     label="merge",
                     data={"synthetic": True},
                 )
-                self.nodes.append(merge_node)
+                self._append_node(merge_node)
 
                 tn = GraphNode(
                     id=self._nid("task"),
@@ -439,7 +481,7 @@ class _GraphBuilder:
                     },
                     metadata=_task_metadata(mk, fq),
                 )
-                self.nodes.append(tn)
+                self._append_node(tn)
                 self.edges.append(GraphEdge(id=self._eid(), source=fork.id, target=tn.id, kind=EdgeKind.on_true, label="run"))
                 self.edges.append(GraphEdge(id=self._eid(), source=tn.id, target=merge_node.id, kind=EdgeKind.next))
                 self.edges.append(
@@ -459,7 +501,7 @@ class _GraphBuilder:
                     },
                     metadata=_task_metadata(mk, fq),
                 )
-                self.nodes.append(tn)
+                self._append_node(tn)
                 self.edges.append(GraphEdge(id=self._eid(), source=cur, target=tn.id, kind=EdgeKind.next))
                 cur = tn.id
         return cur
@@ -482,7 +524,6 @@ class _GraphBuilder:
             label=f"{directive}: {path or path_raw}",
             data={directive: path_raw, "path": path},
         )
-        self.nodes.append(inc)
         self.edges.append(
             GraphEdge(
                 id=self._eid(),
@@ -492,21 +533,23 @@ class _GraphBuilder:
                 label=first_edge_label,
             )
         )
-        if path:
-            resolved = self._resolve_task_file_path(path, source_file)
-            if resolved and resolved.is_file():
-                rel = self._rel_from_any_root(resolved)
-                inc.data["tasks_file"] = rel
-                nested = load_yaml(resolved)
-                nlist = nested if isinstance(nested, list) else []
-                return self._walk_tasks(nlist, inc.id, play_collections, rel)
-            self.on_warning(f"{directive} file not found: {path}")
+        with self._scope(inc):
+            self._append_node(inc)
+            if path:
+                resolved = self._resolve_task_file_path(path, source_file)
+                if resolved and resolved.is_file():
+                    rel = self._rel_from_any_root(resolved)
+                    inc.data["tasks_file"] = rel
+                    nested = load_yaml(resolved)
+                    nlist = nested if isinstance(nested, list) else []
+                    return self._walk_tasks(nlist, inc.id, play_collections, rel)
+                self.on_warning(f"{directive} file not found: {path}")
+                return inc.id
+            if directive == "include_tasks":
+                self.on_warning("include_tasks may be dynamic; graph incomplete")
+            else:
+                self.on_warning("import_tasks uses templated path")
             return inc.id
-        if directive == "include_tasks":
-            self.on_warning("include_tasks may be dynamic; graph incomplete")
-        else:
-            self.on_warning("import_tasks uses templated path")
-        return inc.id
 
     def _expand_role(
         self,
@@ -549,7 +592,6 @@ class _GraphBuilder:
                 "tasks_from": tasks_from_raw,
             },
         )
-        self.nodes.append(rn)
         self.edges.append(
             GraphEdge(
                 id=self._eid(),
@@ -559,15 +601,17 @@ class _GraphBuilder:
                 label=first_edge_label,
             )
         )
-        resolved = self._resolve_role_tasks_file(role_name, tasks_from)
-        if resolved and resolved.is_file():
-            rel = self._rel_from_any_root(resolved)
-            rn.data["tasks_file"] = rel
-            nested = load_yaml(resolved)
-            nlist = nested if isinstance(nested, list) else []
-            return self._walk_tasks(nlist, rn.id, play_collections, rel)
-        self.on_warning(f"{directive} tasks not found for role {role_name}")
-        return rn.id
+        with self._scope(rn):
+            self._append_node(rn)
+            resolved = self._resolve_role_tasks_file(role_name, tasks_from)
+            if resolved and resolved.is_file():
+                rel = self._rel_from_any_root(resolved)
+                rn.data["tasks_file"] = rel
+                nested = load_yaml(resolved)
+                nlist = nested if isinstance(nested, list) else []
+                return self._walk_tasks(nlist, rn.id, play_collections, rel)
+            self.on_warning(f"{directive} tasks not found for role {role_name}")
+            return rn.id
 
     def _looks_like_role_task(self, item: dict[str, Any]) -> bool:
         # role as dict without 'role' key but with role parameters - skip for MVP
@@ -580,35 +624,36 @@ class _GraphBuilder:
             label=item.get("name") or "block",
             data={"file": source_file, "name": item.get("name")},
         )
-        self.nodes.append(bn)
         self.edges.append(GraphEdge(id=self._eid(), source=prev_id, target=bn.id, kind=EdgeKind.next))
-        inner = item.get("block")
-        cur = bn.id
-        if isinstance(inner, list):
-            cur = self._walk_tasks(inner, cur, play_collections, source_file)
-        rescue = item.get("rescue")
-        if isinstance(rescue, list) and rescue:
-            rn = GraphNode(
-                id=self._nid("rescue"),
-                kind=NodeKind.Rescue,
-                label="rescue",
-                data={"file": source_file},
-            )
-            self.nodes.append(rn)
-            self.edges.append(GraphEdge(id=self._eid(), source=cur, target=rn.id, kind=EdgeKind.rescue))
-            cur = self._walk_tasks(rescue, rn.id, play_collections, source_file)
-        always = item.get("always")
-        if isinstance(always, list) and always:
-            an = GraphNode(
-                id=self._nid("always"),
-                kind=NodeKind.Always,
-                label="always",
-                data={"file": source_file},
-            )
-            self.nodes.append(an)
-            self.edges.append(GraphEdge(id=self._eid(), source=cur, target=an.id, kind=EdgeKind.always))
-            cur = self._walk_tasks(always, an.id, play_collections, source_file)
-        return cur
+        with self._scope(bn):
+            self._append_node(bn)
+            inner = item.get("block")
+            cur = bn.id
+            if isinstance(inner, list):
+                cur = self._walk_tasks(inner, cur, play_collections, source_file)
+            rescue = item.get("rescue")
+            if isinstance(rescue, list) and rescue:
+                rn = GraphNode(
+                    id=self._nid("rescue"),
+                    kind=NodeKind.Rescue,
+                    label="rescue",
+                    data={"file": source_file},
+                )
+                self._append_node(rn)
+                self.edges.append(GraphEdge(id=self._eid(), source=cur, target=rn.id, kind=EdgeKind.rescue))
+                cur = self._walk_tasks(rescue, rn.id, play_collections, source_file)
+            always = item.get("always")
+            if isinstance(always, list) and always:
+                an = GraphNode(
+                    id=self._nid("always"),
+                    kind=NodeKind.Always,
+                    label="always",
+                    data={"file": source_file},
+                )
+                self._append_node(an)
+                self.edges.append(GraphEdge(id=self._eid(), source=cur, target=an.id, kind=EdgeKind.always))
+                cur = self._walk_tasks(always, an.id, play_collections, source_file)
+            return cur
 
     def _filesystem_collection(self, namespace: str, name: str) -> Path | None:
         rel = Path("collections/ansible_collections") / namespace / name

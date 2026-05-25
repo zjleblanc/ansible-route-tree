@@ -1,0 +1,20 @@
+---
+- hosts: localhost
+  gather_facts: false
+  tasks:
+    - name: Before block
+      ansible.builtin.debug:
+        msg: before
+    - name: Sample block
+      block:
+        - name: Block task
+          ansible.builtin.debug:
+            msg: in block
+      rescue:
+        - name: Rescue task
+          ansible.builtin.debug:
+            msg: rescued
+      always:
+        - name: Always task
+          ansible.builtin.debug:
+            msg: always

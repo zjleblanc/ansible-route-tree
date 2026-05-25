@@ -1,6 +1,6 @@
 import type { GraphNode } from "../types/routeGraph";
 
-function formatHosts(hosts: unknown): string {
+export function formatHosts(hosts: unknown): string {
   if (hosts == null) return "";
   if (typeof hosts === "string") return hosts;
   if (Array.isArray(hosts)) return hosts.map(String).join(", ");
@@ -9,6 +9,13 @@ function formatHosts(hosts: unknown): string {
   } catch {
     return String(hosts);
   }
+}
+
+/** Label for play scope group frame (includes hosts). */
+export function formatPlayGroupLabel(play: GraphNode): string {
+  const hosts = formatHosts(play.metadata?.hosts ?? play.data?.hosts);
+  const name = play.label || "play";
+  return hosts ? `${name} · hosts: ${hosts}` : name;
 }
 
 /** One-line subtitle for graph nodes from API metadata. */

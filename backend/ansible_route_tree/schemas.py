@@ -15,6 +15,13 @@ class EdgeKind(str, Enum):
     included_from = "included_from"
 
 
+# GraphNode.metadata keys for layout scope (see graph_builder._attach_scope).
+SCOPE_DEPTH_KEY = "scope_depth"
+GROUP_ID_KEY = "group_id"
+GROUP_KIND_KEY = "group_kind"
+PLAY_ID_KEY = "play_id"
+
+
 class NodeKind(str, Enum):
     Playbook = "Playbook"
     Play = "Play"

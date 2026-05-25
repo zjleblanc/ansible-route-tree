@@ -1,4 +1,5 @@
-import { Spinner, Title } from "@patternfly/react-core";
+import { Spinner, Switch, Title, Toolbar, ToolbarContent, ToolbarGroup, ToolbarItem } from "@patternfly/react-core";
+import { playbookDisplayLabel } from "../lib/displayNames";
 import {
   Background,
   Controls,
@@ -37,25 +38,51 @@ function GraphRootFocus({ graph, nodes }: { graph: RouteGraph; nodes: Node[] }) 
 
 export type RouteGraphPanelProps = {
   graph: RouteGraph | null;
+  playbookPath: string | null;
   nodes: Node[];
   edges: Edge[];
   loadingPhase: LoadingPhase;
   /** Shown on the graph overlay while `loadingPhase === "graph"` */
   graphLoadingMessage: string | null;
+  showGroupFrames: boolean;
+  onShowGroupFramesChange: (value: boolean) => void;
   onNodeClick: (graphNode: GraphNode) => void;
 };
 
 export function RouteGraphPanel({
   graph,
+  playbookPath,
   nodes,
   edges,
   loadingPhase,
   graphLoadingMessage,
+  showGroupFrames,
+  onShowGroupFramesChange,
   onNodeClick,
 }: RouteGraphPanelProps) {
   return (
     <div className="art-graph-host" style={{ border: "1px solid #d2d2d2", borderRadius: 4 }}>
       {graph ? (
+        <>
+          <Toolbar className="art-graph-toolbar">
+            <ToolbarContent>
+              <ToolbarGroup align={{ default: "alignStart" }}>
+                <ToolbarItem>
+                  <Title headingLevel="h5" size="md" style={{ margin: 0 }}>
+                    Playbook: {playbookDisplayLabel(playbookPath ?? graph.playbook_path)}
+                  </Title>
+                </ToolbarItem>
+              </ToolbarGroup>
+              <ToolbarItem align={{ default: "alignEnd" }}>
+                <Switch
+                  id="art-show-group-frames"
+                  label="Show group outlines"
+                  isChecked={showGroupFrames}
+                  onChange={(_e, checked) => onShowGroupFramesChange(checked)}
+                />
+              </ToolbarItem>
+            </ToolbarContent>
+          </Toolbar>
         <ReactFlow
           nodes={nodes}
           edges={edges}
@@ -64,6 +91,7 @@ export function RouteGraphPanel({
           maxZoom={1.5}
           defaultEdgeOptions={{ type: "straight", style: { stroke: PRIMARY_ACCENT, strokeWidth: 2 } }}
           onNodeClick={(_, n) => {
+            if (n.type === "scopeGroup") return;
             const gn = graph.nodes.find((x) => x.id === n.id);
             if (gn) onNodeClick(gn);
           }}
@@ -73,18 +101,21 @@ export function RouteGraphPanel({
             pannable
             zoomable
             style={{ backgroundColor: "#dedede" }}
-            nodeColor={(node) =>
-              String((node.data as { minimapFill?: string } | undefined)?.minimapFill ?? "#e0e0e0")
-            }
-            nodeStrokeColor={(node) =>
-              String((node.data as { outlineColor?: string } | undefined)?.outlineColor ?? "#707070")
-            }
+            nodeColor={(node) => {
+              if (node.type === "scopeGroup") return "#e8e8e8";
+              return String((node.data as { minimapFill?: string } | undefined)?.minimapFill ?? "#e0e0e0");
+            }}
+            nodeStrokeColor={(node) => {
+              if (node.type === "scopeGroup") return "#a6a6a6";
+              return String((node.data as { outlineColor?: string } | undefined)?.outlineColor ?? "#707070");
+            }}
             nodeStrokeWidth={2}
             maskColor="rgba(120, 120, 120, 0.28)"
           />
           <Controls />
           <Background />
         </ReactFlow>
+        </>
       ) : (
         <div style={{ padding: 24 }}>
           <Title headingLevel="h4">Choose a playbook to see its route tree</Title>

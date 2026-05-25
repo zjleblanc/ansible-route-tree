@@ -1,0 +1,13 @@
+---
+- hosts: localhost
+  gather_facts: false
+  tasks:
+    - name: First play task
+      ansible.builtin.debug:
+        msg: play one
+- hosts: all
+  gather_facts: false
+  tasks:
+    - name: Second play task
+      ansible.builtin.debug:
+        msg: play two

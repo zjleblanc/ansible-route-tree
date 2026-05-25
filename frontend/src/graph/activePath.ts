@@ -1,5 +1,5 @@
 import type { BranchChoice, ForkEval, GraphEdge, RouteGraph } from "../types/routeGraph";
-import { graphRootNodeId } from "./layoutNodes";
+import { conditionalTaskForkId, isConditionalTaskNode } from "./displayGraph";
 
 export type PathViewMode = "all" | "active";
 
@@ -24,10 +24,7 @@ export function branchChoicesFromForkHints(
   return merged;
 }
 
-function effectiveBranch(
-  forkId: string,
-  choices: Record<string, BranchChoice>,
-): BranchChoice {
+function effectiveBranch(forkId: string, choices: Record<string, BranchChoice>): BranchChoice {
   return choices[forkId] ?? "on_true";
 }
 
@@ -41,25 +38,40 @@ function outgoingMap(g: RouteGraph): Map<string, GraphEdge[]> {
   return outgoing;
 }
 
+/** Entry nodes (no incoming edges) — one per disconnected play section. */
+function graphEntryRoots(g: RouteGraph): string[] {
+  const targets = new Set(g.edges.map((e) => e.target));
+  const roots = g.nodes.filter((n) => !targets.has(n.id)).map((n) => n.id);
+  return roots.length > 0 ? roots : g.nodes[0] ? [g.nodes[0].id] : [];
+}
+
 /**
- * Node ids reachable from the playbook root when following only the chosen branch at each fork.
+ * Node ids reachable when following chosen branches at forks / conditional tasks.
  */
 export function activeNodeIds(g: RouteGraph, choices: Record<string, BranchChoice>): Set<string> {
-  const root = graphRootNodeId(g);
-  if (!root) return new Set();
-
   const nodeById = new Map(g.nodes.map((n) => [n.id, n]));
   const outgoing = outgoingMap(g);
   const active = new Set<string>();
-  const queue = [root];
+  const queue = [...graphEntryRoots(g)];
 
   while (queue.length > 0) {
     const id = queue.shift()!;
     if (active.has(id)) continue;
-    active.add(id);
 
     const node = nodeById.get(id);
     const outs = outgoing.get(id) ?? [];
+
+    if (node && isConditionalTaskNode(node)) {
+      const forkId = conditionalTaskForkId(node);
+      const branch = forkId ? effectiveBranch(forkId, choices) : "on_true";
+      if (branch === "on_true") active.add(id);
+      for (const e of outs) {
+        if (TRAVERSAL_EDGE_KINDS.has(e.kind)) queue.push(e.target);
+      }
+      continue;
+    }
+
+    active.add(id);
 
     if (node?.kind === "Fork") {
       const branch = effectiveBranch(id, choices);
@@ -78,14 +90,11 @@ export function activeNodeIds(g: RouteGraph, choices: Record<string, BranchChoic
 
 /** Edge ids on the route when following chosen branches at each fork. */
 export function activeEdgeIds(g: RouteGraph, choices: Record<string, BranchChoice>): Set<string> {
-  const root = graphRootNodeId(g);
-  if (!root) return new Set();
-
   const nodeById = new Map(g.nodes.map((n) => [n.id, n]));
   const outgoing = outgoingMap(g);
   const activeEdges = new Set<string>();
   const visited = new Set<string>();
-  const queue = [root];
+  const queue = [...graphEntryRoots(g)];
 
   while (queue.length > 0) {
     const id = queue.shift()!;
@@ -94,6 +103,24 @@ export function activeEdgeIds(g: RouteGraph, choices: Record<string, BranchChoic
 
     const node = nodeById.get(id);
     const outs = outgoing.get(id) ?? [];
+
+    if (node && isConditionalTaskNode(node)) {
+      const forkId = conditionalTaskForkId(node);
+      const branch = forkId ? effectiveBranch(forkId, choices) : "on_true";
+      if (branch === "on_true") {
+        for (const e of outs) {
+          if (TRAVERSAL_EDGE_KINDS.has(e.kind)) {
+            activeEdges.add(e.id);
+            queue.push(e.target);
+          }
+        }
+      } else {
+        for (const e of outs) {
+          if (TRAVERSAL_EDGE_KINDS.has(e.kind)) queue.push(e.target);
+        }
+      }
+      continue;
+    }
 
     if (node?.kind === "Fork") {
       const branch = effectiveBranch(id, choices);

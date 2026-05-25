@@ -33,7 +33,8 @@ npm run dev
 | `src/api/sessionApi.ts` | Thin `fetch` wrappers: `analyzeRepository`, `fetchRouteGraph`, `simulateRouteGraph`. Errors are thrown as `Error` with message text for toast handling in `InnerApp`. |
 | `src/graph/constants.ts` | Layout spacing, node dimensions, primary accent color used by edges and defaults. |
 | `src/graph/nodeChrome.ts` | Maps node `kind` to outline / minimap colors (brand-aligned palette). |
-| `src/graph/layoutNodes.ts` | Pure layout: assigns `(x, y)` per graph node from edges and play ordering (layers + play bands). |
+| `src/graph/layoutNodes.ts` | Pure layout: vertical execution layers + horizontal indent from `metadata.scope_depth`. |
+| `src/graph/scopeGroups.ts` | Optional React Flow parent frames per `metadata.group_id`. |
 | `src/graph/flowElements.ts` | Builds React Flow `Node` / `Edge` arrays from a `RouteGraph`, branch choices, and layout + chrome. |
 | `src/graph/flowNodes.tsx` | Custom node components (`ForkNode`, `ArtDefault`) and `flowNodeTypes` map for `<ReactFlow nodeTypes={…} />`. |
 | `src/components/Masthead.tsx` | Top bar branding. |
@@ -61,5 +62,5 @@ npm run dev
 ## Extending the UI
 
 - **New node kinds or styling**: extend `nodeChromeForKind` and, if needed, `flowNodes.tsx` / dimensions in `constants.ts`.
-- **Layout changes**: edit `layoutNodes.ts` only; keep `flowElements.ts` as the bridge to React Flow.
+- **Layout changes**: edit `layoutNodes.ts` and `constants.ts`; scope frames in `scopeGroups.ts`; keep `flowElements.ts` as the bridge to React Flow.
 - **New API calls**: add functions in `sessionApi.ts` and invoke them from `InnerApp` (or a dedicated hook if the app grows further).

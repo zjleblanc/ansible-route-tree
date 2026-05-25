@@ -15,7 +15,14 @@
           "kind": { "type": "string" },
           "label": { "type": "string" },
           "data": { "type": "object" },
-          "metadata": { "type": "object" }
+          "metadata": {
+            "type": "object",
+            "properties": {
+              "scope_depth": { "type": "integer" },
+              "group_id": { "type": ["string", "null"] },
+              "group_kind": { "type": ["string", "null"] }
+            }
+          }
         }
       }
     },

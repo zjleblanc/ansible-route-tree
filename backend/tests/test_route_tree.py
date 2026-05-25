@@ -9,7 +9,16 @@ import pytest
 from ansible_route_tree.discovery.playbooks import discover_playbooks
 from ansible_route_tree.ansible.graph_builder import build_route_graph
 from ansible_route_tree.simulate import simulate_graph
-from ansible_route_tree.schemas import EdgeKind, RouteGraph, SimulateRequest, NodeKind
+from ansible_route_tree.schemas import (
+    GROUP_ID_KEY,
+    GROUP_KIND_KEY,
+    PLAY_ID_KEY,
+    SCOPE_DEPTH_KEY,
+    EdgeKind,
+    NodeKind,
+    RouteGraph,
+    SimulateRequest,
+)
 
 FIXTURES = Path(__file__).parent / "fixtures"
 REPOS = FIXTURES / "repos"
@@ -50,6 +59,70 @@ def test_discover_excludes_role_internals():
     paths = [p for p, _ in pbs]
     assert "site.yml" in paths
     assert not any("roles/" in p and "/tasks/" in p for p in paths)
+
+
+def _scope(n) -> tuple[int, str | None, str | None]:
+    return (
+        n.metadata.get(SCOPE_DEPTH_KEY),
+        n.metadata.get(GROUP_ID_KEY),
+        n.metadata.get(GROUP_KIND_KEY),
+    )
+
+
+def test_graph_multi_play_two_plays():
+    root = REPOS / "multi_play"
+    g, _ = build_route_graph(root, "site.yml")
+    plays = [n for n in g.nodes if n.kind == NodeKind.Play]
+    assert len(plays) == 2
+    play_ids = {p.id for p in plays}
+    assert not any(e.source in play_ids and e.target in play_ids for e in g.edges)
+    _validate(g)
+
+
+def test_scope_metadata_simple_play():
+    root = REPOS / "simple"
+    g, _ = build_route_graph(root, "site.yml")
+    pb = next(n for n in g.nodes if n.kind == NodeKind.Playbook)
+    play = next(n for n in g.nodes if n.kind == NodeKind.Play)
+    task = next(n for n in g.nodes if n.kind == NodeKind.Task and n.label == "Always runs")
+    assert _scope(pb) == (0, None, None)
+    assert _scope(play) == (1, play.id, NodeKind.Play.value)
+    assert _scope(task) == (1, play.id, NodeKind.Play.value)
+    assert task.metadata.get(PLAY_ID_KEY) == play.id
+    _validate(g)
+
+
+def test_scope_metadata_include_tasks():
+    root = REPOS / "with_includes"
+    g, _ = build_route_graph(root, "playbooks/aws/add_disk_space.yml")
+    play = next(n for n in g.nodes if n.kind == NodeKind.Play)
+    inc = next(n for n in g.nodes if n.kind == NodeKind.Include)
+    nested = next(n for n in g.nodes if n.label == "Resize volume")
+    assert _scope(inc) == (2, inc.id, NodeKind.Include.value)
+    assert nested.metadata[GROUP_ID_KEY] == inc.id
+    assert nested.metadata[SCOPE_DEPTH_KEY] == 2
+    assert nested.metadata[PLAY_ID_KEY] == play.id
+    assert play.metadata[SCOPE_DEPTH_KEY] == 1
+    _validate(g)
+
+
+def test_scope_metadata_block_rescue_always():
+    root = REPOS / "with_block"
+    g, _ = build_route_graph(root, "site.yml")
+    play = next(n for n in g.nodes if n.kind == NodeKind.Play)
+    block = next(n for n in g.nodes if n.kind == NodeKind.Block)
+    block_task = next(n for n in g.nodes if n.label == "Block task")
+    rescue = next(n for n in g.nodes if n.kind == NodeKind.Rescue)
+    rescue_task = next(n for n in g.nodes if n.label == "Rescue task")
+    always_task = next(n for n in g.nodes if n.label == "Always task")
+    before = next(n for n in g.nodes if n.label == "Before block")
+    assert _scope(before) == (1, play.id, NodeKind.Play.value)
+    assert _scope(block) == (2, block.id, NodeKind.Block.value)
+    assert block_task.metadata[GROUP_ID_KEY] == block.id
+    assert rescue.metadata[GROUP_ID_KEY] == block.id
+    assert rescue_task.metadata[GROUP_ID_KEY] == block.id
+    assert always_task.metadata[GROUP_ID_KEY] == block.id
+    _validate(g)
 
 
 def test_graph_simple_fork():

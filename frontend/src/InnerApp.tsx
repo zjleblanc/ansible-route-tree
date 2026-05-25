@@ -58,6 +58,7 @@ export function InnerApp() {
   const [selected, setSelected] = useState<GraphNode | null>(null);
   const [branchChoices, setBranchChoices] = useState<Record<string, BranchChoice>>({});
   const [pathViewMode, setPathViewMode] = useState<PathViewMode>("all");
+  const [showGroupFrames, setShowGroupFrames] = useState(true);
   const [envJson, setEnvJson] = useState("{}");
   const [extraJson, setExtraJson] = useState("{}");
   const [forkHints, setForkHints] = useState<ForkEval[] | null>(null);
@@ -111,8 +112,13 @@ export function InnerApp() {
 
   const { nodes, edges } = useMemo(() => {
     if (!graph) return { nodes: [] as Node[], edges: [] as Edge[] };
-    return buildFlowElements(graph, { pathViewMode, branchChoices, setBranchChoice });
-  }, [graph, pathViewMode, branchChoices, setBranchChoice]);
+    return buildFlowElements(graph, {
+      pathViewMode,
+      branchChoices,
+      setBranchChoice,
+      showGroupFrames,
+    });
+  }, [graph, pathViewMode, branchChoices, setBranchChoice, showGroupFrames]);
 
   const formLoadingMessage = useMemo(() => {
     switch (loadingPhase) {
@@ -315,10 +321,13 @@ export function InnerApp() {
           <div className="art-graph-cell">
             <RouteGraphPanel
               graph={graph}
+              playbookPath={graph?.playbook_path ?? null}
               nodes={nodes}
               edges={edges}
               loadingPhase={loadingPhase}
               graphLoadingMessage={graphLoadingMessage}
+              showGroupFrames={showGroupFrames}
+              onShowGroupFramesChange={setShowGroupFrames}
               onNodeClick={onNodeClick}
             />
           </div>
