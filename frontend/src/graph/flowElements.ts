@@ -10,6 +10,8 @@ import {
 import { collapseSyntheticNodes } from "./collapseSyntheticNodes";
 import { isConditionalIncludeNode, isConditionalTaskNode, prepareDisplayGraph } from "./displayGraph";
 import { nodeUnderSkippedInclude, skippedIncludeIds } from "./includeSkip";
+import type { GraphLayoutDensity } from "./layoutSpacing";
+import { layoutSpacingForDensity } from "./layoutSpacing";
 import { layoutNodes, orderedPlayIds } from "./layoutNodes";
 import { nodeChromeForKind } from "./nodeChrome";
 import { nodeMetadataSubtitle } from "./nodeMetadata";
@@ -20,6 +22,7 @@ export type BuildFlowOptions = {
   branchChoices: Record<string, BranchChoice>;
   setBranchChoice: (id: string, k: BranchChoice) => void;
   showGroupFrames: boolean;
+  layoutDensity: GraphLayoutDensity;
 };
 
 function branchKey(n: GraphNode, choices: Record<string, BranchChoice>): BranchChoice {
@@ -33,7 +36,7 @@ function branchKey(n: GraphNode, choices: Record<string, BranchChoice>): BranchC
 
 export function buildFlowElements(
   g: RouteGraph,
-  { pathViewMode, branchChoices, setBranchChoice, showGroupFrames }: BuildFlowOptions,
+  { pathViewMode, branchChoices, setBranchChoice, showGroupFrames, layoutDensity }: BuildFlowOptions,
 ): { nodes: Node[]; edges: Edge[] } {
   const collapsed = collapseSyntheticNodes(g);
 
@@ -52,7 +55,8 @@ export function buildFlowElements(
     display = filterGraphByActiveNodes(display, activeNodes);
   }
 
-  const absolutePos = layoutNodes(display);
+  const spacing = layoutSpacingForDensity(layoutDensity);
+  const absolutePos = layoutNodes(display, layoutDensity);
   const { frameNodes, childPositions, parentFrameByNodeId } = buildScopeGroupLayout(
     display.nodes,
     absolutePos,
@@ -60,6 +64,7 @@ export function buildFlowElements(
       showFrames: showGroupFrames,
       hidePlayAnchors: showGroupFrames,
       playAnchorsById,
+      spacing,
     },
   );
 

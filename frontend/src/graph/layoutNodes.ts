@@ -1,12 +1,9 @@
 import type { GraphEdge, GraphNode, RouteGraph } from "../types/routeGraph";
 import {
-  LAYER_GAP_Y,
-  NEST_INDENT_X,
-  NODE_HORIZONTAL_GAP,
-  PLAY_COLUMN_GAP_X,
-  PLAY_FRAME_FOOTER_H,
-  PLAY_SECTION_GAP_Y,
-} from "./constants";
+  layoutSpacingForDensity,
+  type GraphLayoutDensity,
+  type GraphLayoutSpacing,
+} from "./layoutSpacing";
 import { layoutNodeSize } from "./nodeLayoutSize";
 
 function scopeDepth(n: GraphNode): number {
@@ -107,6 +104,7 @@ function layoutSection(
   sectionIds: Set<string>,
   yOffset: number,
   orderIndex: Map<string, number>,
+  spacing: GraphLayoutSpacing,
   bottomReserve = 0,
 ): { positions: Map<string, { x: number; y: number }>; maxY: number; maxX: number } {
   const pos = new Map<string, { x: number; y: number }>();
@@ -199,7 +197,7 @@ function layoutSection(
       rowMaxH = Math.max(rowMaxH, layoutNodeSize(nodeById.get(id)!).h);
     }
     if (arr.length > 0) {
-      yCursor += rowMaxH + LAYER_GAP_Y;
+      yCursor += rowMaxH + spacing.layerGapY;
     }
   }
 
@@ -217,12 +215,12 @@ function layoutSection(
 
     for (const [D, depthNodes] of [...byDepth.entries()].sort((a, b) => a[0] - b[0])) {
       depthNodes.sort((a, b) => (orderIndex.get(a) ?? 0) - (orderIndex.get(b) ?? 0));
-      let xCursor = D * NEST_INDENT_X;
+      let xCursor = D * spacing.nestIndentX;
       for (const id of depthNodes) {
         const n = nodeById.get(id)!;
         const { w } = layoutNodeSize(n);
         pos.set(id, { x: xCursor, y });
-        xCursor += w + NODE_HORIZONTAL_GAP;
+        xCursor += w + spacing.nodeHorizontalGap;
       }
     }
   }
@@ -239,8 +237,8 @@ function layoutSection(
     if (reachable.has(n.id)) continue;
     const i = [...ids].indexOf(n.id);
     const { w, h } = layoutNodeSize(n);
-    const y = yCursor + i * (h + LAYER_GAP_Y);
-    const x = scopeDepth(n) * NEST_INDENT_X;
+    const y = yCursor + i * (h + spacing.layerGapY);
+    const x = scopeDepth(n) * spacing.nestIndentX;
     pos.set(n.id, { x, y });
     sectionMaxY = Math.max(sectionMaxY, y + h);
     sectionMaxX = Math.max(sectionMaxX, x + w);
@@ -255,7 +253,11 @@ function layoutSection(
  * Vertical execution layers per play section; horizontal indent by scope_depth;
  * play sections are side-by-side columns each starting at the same top Y.
  */
-export function layoutNodes(g: RouteGraph): Map<string, { x: number; y: number }> {
+export function layoutNodes(
+  g: RouteGraph,
+  density: GraphLayoutDensity = "comfortable",
+): Map<string, { x: number; y: number }> {
+  const spacing = layoutSpacingForDensity(density);
   const pos = new Map<string, { x: number; y: number }>();
   if (g.nodes.length === 0) return pos;
 
@@ -268,9 +270,9 @@ export function layoutNodes(g: RouteGraph): Map<string, { x: number; y: number }
 
   let playTopY = 0;
   for (const section of preamble) {
-    const { positions, maxY } = layoutSection(g, section.nodeIds, 0, orderIndex);
+    const { positions, maxY } = layoutSection(g, section.nodeIds, 0, orderIndex, spacing);
     for (const [id, p] of positions) pos.set(id, p);
-    playTopY = Math.max(playTopY, maxY + PLAY_SECTION_GAP_Y);
+    playTopY = Math.max(playTopY, maxY + spacing.playSectionGapY);
   }
 
   let xColumn = 0;
@@ -280,12 +282,13 @@ export function layoutNodes(g: RouteGraph): Map<string, { x: number; y: number }
       section.nodeIds,
       playTopY,
       orderIndex,
-      PLAY_FRAME_FOOTER_H,
+      spacing,
+      spacing.playFrameFooterH,
     );
     for (const [id, p] of positions) {
       pos.set(id, { x: p.x + xColumn, y: p.y });
     }
-    xColumn += maxX + PLAY_COLUMN_GAP_X;
+    xColumn += maxX + spacing.playColumnGapX;
   }
 
   return pos;

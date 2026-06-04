@@ -10,6 +10,7 @@ import {
   type Node,
 } from "@xyflow/react";
 import { useEffect, useRef } from "react";
+import type { GraphLayoutDensity } from "../graph/layoutSpacing";
 import type { GraphNode, RouteGraph } from "../types/routeGraph";
 import { PRIMARY_ACCENT } from "../graph/constants";
 import { viewportFocusedOnRootNode, rootFlowNode } from "../graph/focusRootViewport";
@@ -46,6 +47,8 @@ export type RouteGraphPanelProps = {
   graphLoadingMessage: string | null;
   showGroupFrames: boolean;
   onShowGroupFramesChange: (value: boolean) => void;
+  layoutDensity: GraphLayoutDensity;
+  onLayoutDensityChange: (compact: boolean) => void;
   onNodeClick: (graphNode: GraphNode) => void;
 };
 
@@ -58,6 +61,8 @@ export function RouteGraphPanel({
   graphLoadingMessage,
   showGroupFrames,
   onShowGroupFramesChange,
+  layoutDensity,
+  onLayoutDensityChange,
   onNodeClick,
 }: RouteGraphPanelProps) {
   return (
@@ -73,14 +78,24 @@ export function RouteGraphPanel({
                   </Title>
                 </ToolbarItem>
               </ToolbarGroup>
-              <ToolbarItem align={{ default: "alignEnd" }}>
-                <Switch
-                  id="art-show-group-frames"
-                  label="Show group outlines"
-                  isChecked={showGroupFrames}
-                  onChange={(_e, checked) => onShowGroupFramesChange(checked)}
-                />
-              </ToolbarItem>
+              <ToolbarGroup align={{ default: "alignEnd" }}>
+                <ToolbarItem>
+                  <Switch
+                    id="art-compact-layout"
+                    label="Compact layout"
+                    isChecked={layoutDensity === "compact"}
+                    onChange={(_e, checked) => onLayoutDensityChange(checked)}
+                  />
+                </ToolbarItem>
+                <ToolbarItem>
+                  <Switch
+                    id="art-show-group-frames"
+                    label="Show group outlines"
+                    isChecked={showGroupFrames}
+                    onChange={(_e, checked) => onShowGroupFramesChange(checked)}
+                  />
+                </ToolbarItem>
+              </ToolbarGroup>
             </ToolbarContent>
           </Toolbar>
         <ReactFlow

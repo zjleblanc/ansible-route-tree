@@ -43,6 +43,33 @@ The frontend is a **Vite + React 18** single-page app that visualizes Ansible pl
 
 ---
 
+## 2026-06-04 — Compact graph layout and tighter sibling spacing
+
+**Changes**
+
+- **Compact layout** — Graph toolbar switch toggles a denser preset (smaller layer, play-column, nest-indent, and group-frame gaps). Choice is restored from `localStorage` (`ansible-route-tree.layout-density.v1`) on reload.
+- **Layout spacing presets** — `layoutSpacing.ts` defines comfortable (existing `constants.ts` values) and compact spacing; `layoutNodes.ts` and `scopeGroups.ts` lay out from the active preset via `buildFlowElements`.
+- **Sibling node gap** — Horizontal gap between tasks on the same layer and `scope_depth` is reduced (12px comfortable, 8px compact) without changing vertical layer spacing or play/group separation.
+
+**Tuning layout density**
+
+In `src/graph/layoutSpacing.ts`, adjust `COMPACT_SPACING` or `nodeHorizontalGap` in each preset. Layer and play gaps use `layerGapY`, `playSectionGapY`, and `playColumnGapX`; sibling tasks in a row use `nodeHorizontalGap` only.
+
+**Related files**
+
+| File | Role |
+|------|------|
+| `src/graph/layoutSpacing.ts` | Comfortable / compact spacing presets |
+| `src/graph/layoutNodes.ts` | Positions from active spacing |
+| `src/graph/scopeGroups.ts` | Frame padding from active spacing |
+| `src/graph/flowElements.ts` | Wires density into layout |
+| `src/graph/constants.ts` | Default comfortable `NODE_HORIZONTAL_GAP` |
+| `src/lib/browserPersistence.ts` | Load / persist layout density |
+| `src/components/RouteGraphPanel.tsx` | Compact layout switch |
+| `src/InnerApp.tsx` | State and persistence wiring |
+
+---
+
 ## 2026-05-25 — Play and include scope frames
 
 **See also**: [Backend changelog — same feature](../backend/CHANGELOG.md#2026-05-25--play-and-include-scope-frames)

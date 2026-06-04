@@ -1,12 +1,7 @@
 import type { Node } from "@xyflow/react";
 import type { GraphNode } from "../types/routeGraph";
 import type { ScopeFrameKind } from "./groupChrome";
-import {
-  GROUP_FRAME_BOTTOM_EXTRA,
-  GROUP_FRAME_INSET_R,
-  GROUP_FRAME_PAD,
-  PLAY_FRAME_FOOTER_H,
-} from "./constants";
+import { layoutSpacingForDensity, type GraphLayoutSpacing } from "./layoutSpacing";
 import { formatPlayGroupLabel } from "./nodeMetadata";
 import { layoutNodeSize } from "./nodeLayoutSize";
 
@@ -20,6 +15,7 @@ export type ScopeGroupLayoutOptions = {
   showFrames: boolean;
   hidePlayAnchors: boolean;
   playAnchorsById: Map<string, GraphNode>;
+  spacing?: GraphLayoutSpacing;
 };
 
 export type ScopeGroupLayout = {
@@ -106,14 +102,15 @@ function buildInnerFrame(
   anchor: GraphNode,
   playAnchors: Map<string, GraphNode>,
   childFrames: Node[],
+  spacing: GraphLayoutSpacing,
   frameOptions: { headerH?: number; footerH?: number } = {},
 ): FrameBuildResult | null {
   const visible = members.filter((m) => absolutePos.has(m.id));
   if (visible.length === 0 && childFrames.length === 0) return null;
 
-  const padL = GROUP_FRAME_PAD;
-  const padR = GROUP_FRAME_PAD + GROUP_FRAME_INSET_R;
-  const padB = GROUP_FRAME_PAD;
+  const padL = spacing.groupFramePad;
+  const padR = spacing.groupFramePad + spacing.groupFrameInsetR;
+  const padB = spacing.groupFramePad;
   const headerH = frameOptions.headerH ?? 24;
   const footerH = frameOptions.footerH ?? 0;
   const bounds = emptyBounds();
@@ -163,7 +160,7 @@ function buildInnerFrame(
   }
 
   const frameW = contentMaxX + padR;
-  const frameH = contentMaxY + padB + footerH + GROUP_FRAME_BOTTOM_EXTRA;
+  const frameH = contentMaxY + padB + footerH + spacing.groupFrameBottomExtra;
 
   const kind = frameKindForAnchor(anchor, playAnchors);
   const frame: Node = {
@@ -192,10 +189,11 @@ function expandFrameToFitContent(
   childPositions: Map<string, { x: number; y: number }>,
   memberIds: Iterable<string>,
   nestedFrames: Node[],
+  spacing: GraphLayoutSpacing,
   frameOptions: { headerH?: number; footerH?: number } = {},
 ): void {
-  const padR = GROUP_FRAME_PAD + GROUP_FRAME_INSET_R;
-  const padB = GROUP_FRAME_PAD;
+  const padR = spacing.groupFramePad + spacing.groupFrameInsetR;
+  const padB = spacing.groupFramePad;
   const footerH = frameOptions.footerH ?? 0;
   const nodeById = new Map(graphNodes.map((n) => [n.id, n]));
 
@@ -218,7 +216,7 @@ function expandFrameToFitContent(
   }
 
   const frameW = contentMaxX + padR;
-  const frameH = contentMaxY + padB + footerH + GROUP_FRAME_BOTTOM_EXTRA;
+  const frameH = contentMaxY + padB + footerH + spacing.groupFrameBottomExtra;
   frame.style = { ...frame.style, width: frameW, height: frameH };
   frame.data = { ...frame.data, absW: frameW, absH: frameH };
 }
@@ -229,12 +227,13 @@ function nestFrameUnderParent(
   parentOriginX: number,
   parentOriginY: number,
   headerH: number,
+  spacing: GraphLayoutSpacing,
 ): void {
   const { x, y } = fr.position;
   fr.parentId = scopeGroupFrameId(parentGroupId);
   fr.position = {
-    x: x - parentOriginX + GROUP_FRAME_PAD,
-    y: y - parentOriginY + GROUP_FRAME_PAD + headerH,
+    x: x - parentOriginX + spacing.groupFramePad,
+    y: y - parentOriginY + spacing.groupFramePad + headerH,
   };
   fr.style = { ...fr.style, zIndex: (Number(fr.style?.zIndex ?? 0) + 1) };
 }
@@ -246,8 +245,9 @@ function nestFrameUnderParent(
 export function buildScopeGroupLayout(
   graphNodes: GraphNode[],
   absolutePos: Map<string, { x: number; y: number }>,
-  { showFrames, hidePlayAnchors, playAnchorsById }: ScopeGroupLayoutOptions,
+  { showFrames, hidePlayAnchors, playAnchorsById, spacing: spacingIn }: ScopeGroupLayoutOptions,
 ): ScopeGroupLayout {
+  const spacing = spacingIn ?? layoutSpacingForDensity("comfortable");
   const childPositions = new Map(absolutePos);
   const parentFrameByNodeId = new Map<string, string>();
 
@@ -270,14 +270,14 @@ export function buildScopeGroupLayout(
 
   const frameNodes: Node[] = [];
   const innerFrames = new Map<string, Node>();
-  const padL = GROUP_FRAME_PAD;
+  const padL = spacing.groupFramePad;
 
   for (const [groupId, members] of innerByGroup) {
     const anchor = members.find((m) => m.id === groupId) ?? members[0]!;
     const gkind = anchor.metadata?.group_kind ?? anchor.kind;
     if (gkind === "Include") continue;
 
-    const built = buildInnerFrame(groupId, members, absolutePos, anchor, playAnchorsById, []);
+    const built = buildInnerFrame(groupId, members, absolutePos, anchor, playAnchorsById, [], spacing);
     if (!built) continue;
     innerFrames.set(groupId, built.frame);
     frameNodes.push(built.frame);
@@ -315,6 +315,7 @@ export function buildScopeGroupLayout(
       anchor,
       playAnchorsById,
       childIncludeFrames,
+      spacing,
     );
     if (!built) continue;
 
@@ -338,7 +339,7 @@ export function buildScopeGroupLayout(
     const parentBuilt = includeBuilt.get(parentIncId);
     const childFrame = innerFrames.get(includeId);
     if (parentBuilt && childFrame) {
-      nestFrameUnderParent(childFrame, parentIncId, parentBuilt.originX, parentBuilt.originY, 24);
+      nestFrameUnderParent(childFrame, parentIncId, parentBuilt.originX, parentBuilt.originY, 24, spacing);
     }
   }
 
@@ -352,6 +353,7 @@ export function buildScopeGroupLayout(
       childPositions,
       members.map((m) => m.id),
       frameNodes,
+      spacing,
     );
   }
 
@@ -366,6 +368,7 @@ export function buildScopeGroupLayout(
       childPositions,
       includeFrameMembers(parentIncId, graphNodes, innerByGroup).map((m) => m.id),
       frameNodes,
+      spacing,
     );
   }
 
@@ -427,7 +430,8 @@ export function buildScopeGroupLayout(
       playAnchor,
       playAnchorsById,
       playChildFrames,
-      { headerH: 40, footerH: PLAY_FRAME_FOOTER_H },
+      spacing,
+      { headerH: 40, footerH: spacing.playFrameFooterH },
     );
     if (!built || playMembers.length === 0) continue;
 
@@ -472,7 +476,7 @@ export function buildScopeGroupLayout(
 
     for (const gid of playInnerFrameIds) {
       const fr = innerFrames.get(gid)!;
-      nestFrameUnderParent(fr, playId, built.originX, built.originY, 40);
+      nestFrameUnderParent(fr, playId, built.originX, built.originY, 40, spacing);
     }
 
     expandFrameToFitContent(
@@ -481,7 +485,8 @@ export function buildScopeGroupLayout(
       childPositions,
       playFrameMembers.map((m) => m.id),
       frameNodes,
-      { headerH: 40, footerH: PLAY_FRAME_FOOTER_H },
+      spacing,
+      { headerH: 40, footerH: spacing.playFrameFooterH },
     );
   }
 

@@ -1,8 +1,10 @@
 import type { PathViewMode } from "../graph/activePath";
+import type { GraphLayoutDensity } from "../graph/layoutSpacing";
 import type { BranchChoice, ForkEval, RouteGraph } from "../types/routeGraph";
 
 const REPO_KEY = "ansible-route-tree.repo.v1";
 const SNAPSHOTS_KEY = "ansible-route-tree.snapshots.v1";
+const LAYOUT_DENSITY_KEY = "ansible-route-tree.layout-density.v1";
 
 export type PersistedRepoConfig = {
   v: 1;
@@ -55,6 +57,15 @@ export function persistRepo(config: Omit<PersistedRepoConfig, "v">): void {
 
 export function clearPersistedRepo(): void {
   localStorage.removeItem(REPO_KEY);
+}
+
+export function loadGraphLayoutDensity(): GraphLayoutDensity {
+  const raw = localStorage.getItem(LAYOUT_DENSITY_KEY);
+  return raw === "compact" ? "compact" : "comfortable";
+}
+
+export function persistGraphLayoutDensity(density: GraphLayoutDensity): void {
+  localStorage.setItem(LAYOUT_DENSITY_KEY, density);
 }
 
 export function listSavedRouteSnapshots(): SavedRouteSnapshot[] {

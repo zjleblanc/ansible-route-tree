@@ -2,8 +2,8 @@
 export const LAYER_GAP_Y = 120;
 /** Horizontal step per scope_depth (nesting indent to the right). */
 export const NEST_INDENT_X = 220;
-/** Horizontal gap between nodes at the same layer and scope_depth. */
-export const NODE_HORIZONTAL_GAP = 32;
+/** Horizontal gap between sibling nodes at the same layer and scope_depth. */
+export const NODE_HORIZONTAL_GAP = 12;
 /** Vertical gap below preamble before play columns. */
 export const PLAY_SECTION_GAP_Y = 80;
 /** Horizontal gap between play columns (each play is its own vertical stack from the top). */

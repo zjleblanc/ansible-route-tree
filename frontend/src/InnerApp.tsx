@@ -13,7 +13,9 @@ import {
   deleteRouteSnapshot,
   listSavedRouteSnapshots,
   loadPersistedRepo,
+  loadGraphLayoutDensity,
   persistRepo,
+  persistGraphLayoutDensity,
   clearPersistedRepo,
   saveRouteSnapshot,
 } from "./lib/browserPersistence";
@@ -27,6 +29,7 @@ import { SimulationCard } from "./components/SimulationCard";
 import { branchChoicesFromForkHints } from "./graph/activePath";
 import type { PathViewMode } from "./graph/activePath";
 import { buildFlowElements } from "./graph/flowElements";
+import type { GraphLayoutDensity } from "./graph/layoutSpacing";
 import type { BranchChoice, ForkEval, GraphNode, PlaybookInfo, RouteGraph } from "./types/routeGraph";
 
 const TOAST_AUTO_DISMISS_MS = 3000;
@@ -59,6 +62,7 @@ export function InnerApp() {
   const [branchChoices, setBranchChoices] = useState<Record<string, BranchChoice>>({});
   const [pathViewMode, setPathViewMode] = useState<PathViewMode>("all");
   const [showGroupFrames, setShowGroupFrames] = useState(true);
+  const [layoutDensity, setLayoutDensity] = useState<GraphLayoutDensity>(() => loadGraphLayoutDensity());
   const [envJson, setEnvJson] = useState("{}");
   const [extraJson, setExtraJson] = useState("{}");
   const [forkHints, setForkHints] = useState<ForkEval[] | null>(null);
@@ -110,6 +114,12 @@ export function InnerApp() {
     setBranchChoices((prev) => ({ ...prev, [id]: k }));
   }, []);
 
+  const onLayoutDensityChange = useCallback((compact: boolean) => {
+    const next: GraphLayoutDensity = compact ? "compact" : "comfortable";
+    setLayoutDensity(next);
+    persistGraphLayoutDensity(next);
+  }, []);
+
   const { nodes, edges } = useMemo(() => {
     if (!graph) return { nodes: [] as Node[], edges: [] as Edge[] };
     return buildFlowElements(graph, {
@@ -117,8 +127,9 @@ export function InnerApp() {
       branchChoices,
       setBranchChoice,
       showGroupFrames,
+      layoutDensity,
     });
-  }, [graph, pathViewMode, branchChoices, setBranchChoice, showGroupFrames]);
+  }, [graph, pathViewMode, branchChoices, setBranchChoice, showGroupFrames, layoutDensity]);
 
   const formLoadingMessage = useMemo(() => {
     switch (loadingPhase) {
@@ -328,6 +339,8 @@ export function InnerApp() {
               graphLoadingMessage={graphLoadingMessage}
               showGroupFrames={showGroupFrames}
               onShowGroupFramesChange={setShowGroupFrames}
+              layoutDensity={layoutDensity}
+              onLayoutDensityChange={onLayoutDensityChange}
               onNodeClick={onNodeClick}
             />
           </div>
